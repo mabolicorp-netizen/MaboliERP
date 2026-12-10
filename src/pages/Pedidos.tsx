@@ -122,7 +122,7 @@ export default function Pedidos() {
           {lista.map(p => {
             const fal = faltan[p.id] || 0, abierto = RESERVA.includes(p.estado)
             return <tr key={p.id}>
-              <td data-l="N° orden"><b>{p.numero}</b>{p.origen === 'pdf' && <em className="chip">PDF</em>}{p.es_prueba && <em className="chip prueba">PRUEBA</em>}</td>
+              <td data-l="N° orden"><b>{p.numero}</b>{p.origen === 'pdf' && <em className="chip">PDF</em>}{p.origen === 'sugerido' && <em className="chip">Sugerido</em>}{p.es_prueba && <em className="chip prueba">PRUEBA</em>}</td>
               <td data-l="Cliente">{p.cadena_nombre}<div className="detalle">{p.sucursal_nombre || '—'}</div></td>
               <td data-l="Pedido" className="nw">{fecha(p.fecha_pedido)}</td>
               <td data-l="Entrega" className={`nw ${abierto && p.fecha_entrega < H ? 'alerta' : ''}`}>{fecha(p.fecha_entrega)}</td>
@@ -366,7 +366,7 @@ function Detalle({ p, prods, fotos, colores, verPrecios, editar, cambio, editarP
         <div><span>Cliente</span><b>{p.cadena_nombre}</b></div><div><span>Sucursal</span><b>{p.sucursal_nombre || '—'}</b></div>
         <div><span>Pedido</span><b>{fecha(p.fecha_pedido)}</b></div><div><span>Entrega</span><b>{fecha(p.fecha_entrega)}</b></div>
         <div><span>Estado</span><span className={`estado ${p.estado}`}>{ESTADOS[p.estado]}</span></div>
-        <div><span>Origen</span><b>{p.origen === 'pdf' ? 'Orden PDF' : 'Manual'}</b></div>
+        <div><span>Origen</span><b>{p.origen === 'pdf' ? 'Orden PDF' : p.origen === 'sugerido' ? 'Sugerido de visita' : 'Manual'}</b></div>
       </div>
       {msg && <Aviso tipo="error">{msg}</Aviso>}
       <div className="tabla-env"><table className="tabla"><thead><tr><th>Producto</th><th className="n">Cantidad</th>{verPrecios && <><th className="n">Precio</th><th className="n">Subtotal</th></>}

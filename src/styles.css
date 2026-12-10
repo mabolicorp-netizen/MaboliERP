@@ -215,3 +215,18 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .dia-nav { display: flex; gap: 8px; align-items: center; }
 .dia-nav input { flex: 1; min-width: 0; }
 .dia-nav .btn-claro { flex: 0 0 auto; min-width: 48px; }
+/* Fase 4 */
+.visita-items { display: grid; gap: 12px; margin-bottom: 14px; }
+.visita-item { padding: 14px; }
+.visita-item header { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.conteo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.conteo input { min-height: 48px; font-size: 18px; }
+@media (max-width: 640px) { .conteo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sug-linea { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: var(--menta); }
+.sug-linea .num, .visita-item .num, .tabla .num { width: 90px; min-height: 40px; }
+.fotos-visita { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.fotos-visita img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; }
+.dev-visita { margin-top: 10px; padding: 10px; border-radius: 10px; background: #FBE3DE; }
+.consejos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.consejo header { margin-bottom: 4px; }
+.subir { display: inline-flex; align-items: center; cursor: pointer; }

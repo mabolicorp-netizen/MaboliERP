@@ -206,7 +206,7 @@ begin
       where pe.sucursal_id = s.id and i.producto_id = r.producto_id and estado_reserva(pe.estado);
     sug := greatest(0, ceil(obj - actual - pend))::int;
     update visita_items set inv_anterior = inv_ant, entregado = ent, devuelto = dev, dias = case when ant.id is null then null else n_dias end,
-           rotacion_dia = round(rot, 3), sugerido = sug, aprobado = coalesce(aprobado, sug)
+           rotacion_dia = round(rot, 3), sugerido = sug
      where visita_id = p_visita and producto_id = r.producto_id;
   end loop;
   return query select * from visita_items where visita_id = p_visita;
@@ -221,6 +221,7 @@ begin
   if not found then raise exception 'Visita no encontrada'; end if;
   if v.estado <> 'en_curso' then raise exception 'La visita ya está %', v.estado; end if;
   perform visita_calcular(p_visita);
+  update visita_items set aprobado = coalesce(aprobado, sugerido) where visita_id = p_visita;
   select coalesce(frecuencia_visita_dias, param_int('frecuencia_visita_def', 7)) into frec from sucursales where id = v.sucursal_id;
   update visitas set estado = 'finalizada', fin = now(), proxima_visita = coalesce(p_proxima, v.fecha + frec),
          observaciones = coalesce(p_observaciones, observaciones) where id = p_visita;

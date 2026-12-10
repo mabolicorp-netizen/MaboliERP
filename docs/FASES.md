@@ -62,3 +62,10 @@
 - **Registro diario**: el personal marca su jornada, ve el plan del día y registra paradas, unidades, merma y consumo real vs. receta. La administradora aprueba: entra el producto a bodega por lote y se descuentan materiales.
 - **Planificación inteligente**: toma faltantes de pedidos (listo un día antes de la entrega) y reposición del mínimo; reparte por días de producción, feriados, horarios, máximo de sabores (prefiere 2) y paradas por día; avisa atrasos, falta de capacidad, productos sin receta y materiales insuficientes. Aprobar un día reserva los materiales.
 - **Compras**: proveedores con precios, sugeridos (reservado + plan + mínimo − stock − por llegar), órdenes de compra (texto para WhatsApp), recepción parcial o total con foto/PDF de factura, costo promedio y vencimiento del pago según crédito.
+
+## Fase 4 — Visitas, sugeridos, distribución y devoluciones (lista)
+- Migración `supabase/migrations/0005_fase4.sql`.
+- **Visitas** (celular): elegir sucursal, contar percha y bodega, por vencer, fotos, devoluciones en el momento; los conteos se guardan en el teléfono si no hay internet. Al finalizar se programa la próxima visita.
+- **Sugerido**: rotación = (inventario anterior + entregas − inventario actual − devoluciones) / días, suavizada con las últimas visitas; objetivo = rotación × (días hasta la próxima visita + días de seguridad), con tope de espacio en percha y vida útil, reducido si el local devuelve más del tope; resta lo que hay y lo ya pedido. Se edita, se comparte por WhatsApp o PDF y se convierte en pedido (recién ahí reserva inventario).
+- **Distribución**: pedidos por zona, rutas, lista de preparación con lotes FEFO, despacho completo o parcial, cierre con faltantes, confirmación de entrega con foto del comprobante y diferencias, hoja de ruta imprimible.
+- **Devoluciones**: registro con valor, destino y nota de crédito; no regresan al inventario vendible; ranking por local y producto con consejos; producto por vencer visto en percha.
