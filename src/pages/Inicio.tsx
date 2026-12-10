@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, fecha, hoy } from '../lib/supabase'
+import { supabase, fecha, hoy, dinero } from '../lib/supabase'
+import { suma } from '../lib/finanzas'
+import { sumarDias } from './Materiales'
 import { useAuth } from '../lib/auth'
 
 type Entrega = { id: string; numero: string; cadena_nombre: string; sucursal_nombre: string | null; fecha_entrega: string; estado: string }
@@ -12,6 +14,7 @@ export default function Inicio() {
   const [perchados, setPerchados] = useState<Perchado[]>([])
   const [f2, setF2] = useState({ pedidos: 0, faltantes: 0, entregas: [] as Entrega[], fabricar: 0, porVencer: 0, criticos: 0 })
   const [f3, setF3] = useState({ porAprobar: 0, hoyParadas: 0, ocPorRecibir: 0, ocAtrasadas: 0 })
+  const [f5, setF5] = useState<{ ventas: number; cobrado: number; disponible: number; libre: number; porCobrar: number; vencido: number; porPagar: number; aprobar: number; cheques: number } | null>(null)
   const H = hoy()
 
   useEffect(() => {
@@ -50,11 +53,38 @@ export default function Inicio() {
       setF3({ porAprobar: ('count' in a ? a.count : 0) || 0, hoyParadas: (('data' in b ? b.data : []) as { paradas: number }[] || []).reduce((s, o) => s + Number(o.paradas), 0),
         ocPorRecibir: oc.length, ocAtrasadas: oc.filter(o => o.fecha_esperada && o.fecha_esperada < H).length })
     })
+    if (puede('finanzas')) {
+      const mes = H.slice(0, 8) + '01'
+      Promise.all([
+        supabase.from('facturas').select('subtotal').eq('anulada', false).gte('fecha_emision', mes),
+        supabase.from('cobros').select('valor').eq('estado', 'acreditado').gte('fecha_acreditado', mes),
+        supabase.from('v_saldos').select('saldo').eq('activo', true),
+        supabase.from('v_fondos').select('reservado'),
+        supabase.from('v_facturas').select('saldo,estado').in('estado', ['por_cobrar', 'parcial', 'vencida']),
+        supabase.from('v_cuentas_pagar').select('saldo').in('estado', ['por_pagar', 'parcial', 'vencida']).lte('fecha_vencimiento', sumarDias(H, 7)),
+        supabase.from('pagos').select('id', { count: 'exact', head: true }).eq('estado', 'por_aprobar'),
+        supabase.from('cheques').select('valor').in('estado', ['recibido', 'depositado'])
+      ]).then(([v, c, s, f, fa, cp, pg, ch]) => {
+        const disponible = suma(s.data || [], x => x.saldo)
+        const facs = (fa.data || []) as { saldo: number; estado: string }[]
+        setF5({ ventas: suma(v.data || [], x => x.subtotal), cobrado: suma(c.data || [], x => x.valor), disponible, libre: disponible - suma(f.data || [], x => x.reservado),
+          porCobrar: suma(facs, x => x.saldo), vencido: suma(facs.filter(x => x.estado === 'vencida'), x => x.saldo), porPagar: suma(cp.data || [], x => x.saldo),
+          aprobar: pg.count || 0, cheques: suma(ch.data || [], x => x.valor) })
+      })
+    }
   }, [puede, esAdmin, H])
 
   return (
     <>
       <div className="encabezado"><h1>Hola, {perfil?.nombre}</h1><span className="nota">{fecha(H)}</span></div>
+      {f5 && <div className="kpis">
+        <Link to="/finanzas/cobrar" className="kpi"><b style={{ fontSize: 24 }}>{dinero(f5.ventas)}</b><span>ventas facturadas este mes (sin IVA)</span></Link>
+        <Link to="/finanzas/cobrar" className="kpi"><b style={{ fontSize: 24 }}>{dinero(f5.cobrado)}</b><span>cobrado este mes</span></Link>
+        <Link to="/finanzas/tesoreria" className={`kpi ${f5.libre < 0 ? 'alerta' : ''}`}><b style={{ fontSize: 24 }}>{dinero(f5.disponible)}</b><span>dinero disponible · {dinero(Math.round(f5.libre * 100) / 100)} sin reservar</span></Link>
+        <Link to="/finanzas/cheques" className="kpi"><b style={{ fontSize: 24 }}>{dinero(f5.cheques)}</b><span>en cheques sin acreditar</span></Link>
+        <Link to="/finanzas/cobrar" className={`kpi ${f5.vencido ? 'alerta' : ''}`}><b style={{ fontSize: 24 }}>{dinero(f5.porCobrar)}</b><span>por cobrar{f5.vencido ? ` · ${dinero(f5.vencido)} vencido` : ''}</span></Link>
+        <Link to="/finanzas/pagar" className={`kpi ${f5.porPagar || f5.aprobar ? 'alerta' : ''}`}><b style={{ fontSize: 24 }}>{dinero(f5.porPagar)}</b><span>por pagar en 7 días{f5.aprobar ? ` · ${f5.aprobar} pagos por aprobar` : ''}</span></Link>
+      </div>}
       <div className="kpis">
         {puede('catalogo') && <Link to="/catalogo" className="kpi"><b>{n.productos}</b><span>productos activos</span></Link>}
         {puede('clientes') && <Link to="/clientes" className="kpi"><b>{n.sucursales}</b><span>sucursales activas</span></Link>}
@@ -78,7 +108,7 @@ export default function Inicio() {
       </ul></section>}
       <section className="tarjeta texto">
         <h2>Lo que viene</h2>
-        <p>Las ventas, cobros, utilidad y devoluciones aparecen aquí a medida que se activan sus módulos (fases 4 a 7). Cada indicador llevará a su módulo.</p>
+        <p>Utilidad, presupuestos, rentabilidad por producto y reportes en PDF llegan en la Fase 6; alertas y el asistente en la Fase 7.</p>
       </section>
     </>
   )

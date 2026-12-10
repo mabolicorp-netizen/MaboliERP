@@ -69,3 +69,14 @@
 - **Sugerido**: rotación = (inventario anterior + entregas − inventario actual − devoluciones) / días, suavizada con las últimas visitas; objetivo = rotación × (días hasta la próxima visita + días de seguridad), con tope de espacio en percha y vida útil, reducido si el local devuelve más del tope; resta lo que hay y lo ya pedido. Se edita, se comparte por WhatsApp o PDF y se convierte en pedido (recién ahí reserva inventario).
 - **Distribución**: pedidos por zona, rutas, lista de preparación con lotes FEFO, despacho completo o parcial, cierre con faltantes, confirmación de entrega con foto del comprobante y diferencias, hoja de ruta imprimible.
 - **Devoluciones**: registro con valor, destino y nota de crédito; no regresan al inventario vendible; ranking por local y producto con consejos; producto por vencer visto en percha.
+
+## Fase 5 — Finanzas, cobros, pagos y nómina (lista)
+- **Tesorería**: cuentas con saldo y saldo conciliado, transferencias, flujo de 6 meses (gastos personales aparte), cierre mensual.
+- **Ingresos y egresos**: no se borran ni se editan; se corrigen con reverso documentado. Control de comprobantes duplicados, adjuntos, categorías, Excel.
+- **Cuentas por cobrar**: facturar pedidos despachados (lo despachado), facturas manuales, retenciones, notas de crédito, cartera por antigüedad, cobros repartidos entre facturas.
+- **Cheques**: posfechados, depósito, acreditación (sólo entonces es dinero), devueltos (la factura vuelve a quedar pendiente).
+- **Cuentas por pagar**: las compras recibidas entran solas; todo pago necesita aprobación de la administradora.
+- **Fondos**: cada cobro acreditado se distribuye con sugerencia por prioridades; reservas, uso y liberación.
+- **Roles de pago**: horas de las marcaciones, IESS, décimos, fondos de reserva, anticipos, impresión; pago sólo por la administradora. Parámetros laborales editables (verificar con el contador).
+- **Remuneración de la propietaria** separada de sus retiros personales; **obligaciones laborales** (planilla IESS, décimos acumulados).
+- Migración: `supabase/migrations/0006_fase5.sql`.

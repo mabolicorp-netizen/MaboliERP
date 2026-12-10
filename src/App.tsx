@@ -29,6 +29,10 @@ import Sugeridos from './pages/Sugeridos'
 import Distribucion from './pages/Distribucion'
 import Devoluciones from './pages/Devoluciones'
 import { OrdenesCompra, RecepcionCompras, SugeridosCompra } from './pages/Compras'
+import Tesoreria, { MovimientosFin } from './pages/Tesoreria'
+import Cobrar, { Cheques } from './pages/Cobrar'
+import Pagar, { Fondos } from './pages/Pagar'
+import RolesPago, { Obligaciones, Propietaria } from './pages/RolesPago'
 
 export default function App() {
   const { cargando, session, perfil, puede, salir } = useAuth()
@@ -80,6 +84,15 @@ export default function App() {
           <Route path="/compras/sugeridos" element={<SugeridosCompra />} />
           <Route path="/compras/ordenes" element={<OrdenesCompra key="o" />} />
           <Route path="/compras/recepcion" element={<RecepcionCompras key="r" />} />
+          <Route path="/finanzas/tesoreria" element={<Tesoreria />} />
+          <Route path="/finanzas/movimientos" element={<MovimientosFin />} />
+          <Route path="/finanzas/cobrar" element={<Cobrar />} />
+          <Route path="/finanzas/cheques" element={<Cheques />} />
+          <Route path="/finanzas/pagar" element={<Pagar />} />
+          <Route path="/finanzas/fondos" element={<Fondos />} />
+          <Route path="/personal/roles" element={<RolesPago />} />
+          <Route path="/personal/propietaria" element={<Propietaria />} />
+          <Route path="/personal/obligaciones" element={<Obligaciones />} />
           <Route path="/config/usuarios" element={<Usuarios />} />
           <Route path="/config/parametros" element={<Parametros />} />
           <Route path="/config/auditoria" element={<Auditoria />} />

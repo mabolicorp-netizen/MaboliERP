@@ -15,6 +15,7 @@ insert into public.parametros (clave, valor, descripcion) values
   ('aporte_patronal_pct',       '11.15', 'Aporte patronal al IESS (%) — verificar régimen (general o artesanal)'),
   ('decimos_mensualizados',     'true',  'true = décimos se pagan cada mes en el rol; false = se acumulan'),
   ('fondos_reserva_mensualizado','true', 'true = fondos de reserva se pagan en el rol (desde el 2.º año)'),
+  ('regimen_artesanal',         'false', 'true = Maboli tiene calificación artesanal vigente: no se calculan décimos de operarios (verificar con el contador)'),
   ('horas_jornada_completa',    '240',   'Horas al mes de una jornada completa (para proporcionales)'),
   ('remuneracion_propietaria',  '0',     'Remuneración mensual objetivo de la propietaria (USD)'),
   ('dia_pago_propietaria',      '30',    'Día del mes en que se paga la remuneración de la propietaria'),
@@ -700,6 +701,15 @@ create policy rol_leer on public.roles_pago for select to authenticated using ((
 create policy rol_ins  on public.roles_pago for insert to authenticated with check (tiene_permiso('finanzas', true) and estado = 'borrador');
 create policy rol_act  on public.roles_pago for update to authenticated using (tiene_permiso('finanzas', true)) with check (tiene_permiso('finanzas', true) and estado in ('borrador','aprobado'));
 create policy rol_borr on public.roles_pago for delete to authenticated using (tiene_permiso('finanzas', true) and estado = 'borrador');
+
+-- Finanzas necesita ver los pedidos para facturarlos
+create policy ped_leer_fin on public.pedidos for select to authenticated using (tiene_permiso('finanzas'));
+create policy prov_leer_fin on public.proveedores for select to authenticated using (tiene_permiso('finanzas'));
+create policy pedi_leer_fin on public.pedido_items for select to authenticated using (tiene_permiso('finanzas'));
+
+-- Comprobantes de finanzas en el bucket privado "documentos" (carpeta finanzas/)
+create policy documentos_subir_fin on storage.objects for insert to authenticated
+  with check (bucket_id = 'documentos' and name like 'finanzas/%' and public.tiene_permiso('finanzas', true));
 
 -- Los trabajadores consultan horas y sueldo propio para su rol (ya cubierto por políticas de la fase 3)
 grant select, insert, update, delete on all tables in schema public to authenticated;
