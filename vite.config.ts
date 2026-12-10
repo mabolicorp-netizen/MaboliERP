@@ -1,0 +1,33 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'Maboli ERP',
+        short_name: 'Maboli',
+        description: 'Sistema de gestión de Maboli',
+        lang: 'es-EC',
+        theme_color: '#5B3A29',
+        background_color: '#FBF6EE',
+        display: 'standalone',
+        start_url: '/',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ]
+      },
+      workbox: {
+        navigateFallback: '/index.html',
+        // Los datos de Supabase nunca se guardan en caché: sólo la aplicación.
+        runtimeCaching: []
+      }
+    })
+  ]
+})

@@ -1,0 +1,57 @@
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { useAuth } from './lib/auth'
+import { configurado } from './lib/supabase'
+import { MENU } from './lib/menu'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Inicio from './pages/Inicio'
+import Catalogo from './pages/Catalogo'
+import Clasificacion from './pages/Clasificacion'
+import Clientes from './pages/Clientes'
+import Usuarios from './pages/Usuarios'
+import Parametros from './pages/Parametros'
+import Auditoria from './pages/Auditoria'
+import Respaldos from './pages/Respaldos'
+import Pendiente from './pages/Pendiente'
+
+export default function App() {
+  const { cargando, session, perfil, puede, salir } = useAuth()
+  const loc = useLocation()
+
+  if (!configurado) return (
+    <div className="centro"><div className="tarjeta" style={{ maxWidth: 520 }}>
+      <h1>Falta conectar la base de datos</h1>
+      <p>Crea el archivo <code>.env.local</code> con <code>VITE_SUPABASE_URL</code> y <code>VITE_SUPABASE_ANON_KEY</code> (ver README).</p>
+    </div></div>
+  )
+  if (cargando) return <div className="centro"><p>Cargando…</p></div>
+  if (!session) return <Login />
+  if (!perfil || !perfil.activo || perfil.rol === 'sin_rol') return (
+    <div className="centro"><div className="tarjeta" style={{ maxWidth: 480 }}>
+      <h1>Cuenta pendiente</h1>
+      <p>{!perfil?.activo ? 'Tu cuenta está desactivada.' : 'Tu cuenta fue creada. La administradora debe asignarte un rol antes de entrar.'}</p>
+      <button className="btn" onClick={salir}>Salir</button>
+    </div></div>
+  )
+
+  const item = MENU.flatMap(g => g.items).find(i => i.ruta === loc.pathname)
+  const sinPermiso = item && !puede(item.modulo)
+
+  return (
+    <Layout>
+      {sinPermiso ? <div className="tarjeta"><h1>Sin acceso</h1><p>Tu rol no tiene acceso a este módulo.</p></div> : (
+        <Routes>
+          <Route path="/" element={<Inicio />} />
+          <Route path="/catalogo" element={<Catalogo />} />
+          <Route path="/catalogo/clasificacion" element={<Clasificacion />} />
+          <Route path="/clientes" element={<Clientes />} />
+          <Route path="/config/usuarios" element={<Usuarios />} />
+          <Route path="/config/parametros" element={<Parametros />} />
+          <Route path="/config/auditoria" element={<Auditoria />} />
+          <Route path="/config/respaldos" element={<Respaldos />} />
+          <Route path="*" element={<Pendiente />} />
+        </Routes>
+      )}
+    </Layout>
+  )
+}
