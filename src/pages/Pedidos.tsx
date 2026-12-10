@@ -3,7 +3,7 @@ import { supabase, errorTexto, dinero, fecha, hoy } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useFotos } from '../lib/fotos'
 import { Aviso, Campo, Confirmar, Mini, Modal, Vacio, cant } from '../components/ui'
-import { huella, interpretar, normalizar, textoPdf, type CodigoConocido, type LineaDesconocida } from '../lib/pdfPedido'
+import { huella, interpretar, normalizar, productoDesdeTexto, textoPdf, type CodigoConocido, type LineaDesconocida } from '../lib/pdfPedido'
 import { sumarDias } from './Materiales'
 
 type Cadena = { id: string; nombre: string; activo: boolean; vida_util_minima_dias: number }
@@ -18,7 +18,7 @@ type Pedido = {
 }
 type Item = { id?: string; producto_id: string; codigo_comercial: string | null; cantidad: number; precio_unitario: number; descuento_pct: number; despachado?: number }
 type Borrador = Omit<Pedido, 'id' | 'cadena_nombre' | 'sucursal_nombre' | 'unidades' | 'items' | 'subtotal' | 'iva' | 'total' | 'estado'> & {
-  id?: string; estado?: string; lineas: Item[]; desconocidas?: LineaDesconocida[]; avisos?: string[]
+  id?: string; estado?: string; lineas: Item[]; desconocidas?: LineaDesconocida[]; avisos?: string[]; sucursalTexto?: string | null
 }
 
 export const ESTADOS: Record<string, string> = {
@@ -43,6 +43,8 @@ export default function Pedidos() {
   const [ver, setVer] = useState<Pedido | null>(null)
   const [form, setForm] = useState<Borrador | null>(null)
   const [importar, setImportar] = useState(false)
+  const [cola, setCola] = useState<Borrador[]>([])
+  const [vCat, setVCat] = useState(0)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
 
@@ -73,7 +75,7 @@ export default function Pedidos() {
       setColores(Object.fromEntries((sa.data || []).map(r => [r.id, r.color])))
       if (pa.data) setIva(Number(pa.data.valor))
     })
-  }, [verPrecios])
+  }, [verPrecios, vCat])
   const fotos = useFotos(prods.map(p => p.foto_path))
 
   const H = hoy()
@@ -140,13 +142,13 @@ export default function Pedidos() {
           cambio={async t => { setOk(t); await cargar(); const { data } = await supabase.from('v_pedidos').select('*').eq('id', ver.id).maybeSingle(); setVer(data as Pedido | null) }}
           editarPedido={() => editarPedido(ver)} />}
       </Modal>
-      <Modal titulo={form?.id ? `Editar pedido ${form.numero}` : form?.origen === 'pdf' ? 'Revisar orden importada' : 'Nuevo pedido'} abierto={!!form} cerrar={() => setForm(null)} ancho={1000}>
-        {form && <FormPedido b={form} cadenas={cadenas} sucs={sucs} prods={prods} pcs={pcs} stock={stock} fotos={fotos} colores={colores} verPrecios={verPrecios}
-          listo={t => { setForm(null); setOk(t); cargar() }} />}
+      <Modal titulo={form?.id ? `Editar pedido ${form.numero}` : form?.origen === 'pdf' ? `Revisar orden importada${cola.length ? ` (quedan ${cola.length} más)` : ''}` : 'Nuevo pedido'} abierto={!!form} cerrar={() => { setForm(null); setCola([]) }} ancho={1000}>
+        {form && <FormPedido key={form.numero + (form.sucursalTexto || '')} b={form} cadenas={cadenas} sucs={sucs} prods={prods} pcs={pcs} stock={stock} fotos={fotos} colores={colores} verPrecios={verPrecios}
+          listo={t => { setOk(t); cargar(); setVCat(v => v + 1); setForm(cola[0] || null); setCola(cola.slice(1)) }} />}
       </Modal>
       <Modal titulo="Importar orden de compra (PDF)" abierto={importar} cerrar={() => setImportar(false)}>
         {importar && <Importar cadenas={cadenas} sucs={sucs} prods={prods} pcs={pcs} peds={peds} iva={iva} hoy={H}
-          leido={b => { setImportar(false); setForm(b) }} />}
+          leido={bs => { setImportar(false); setForm(bs[0]); setCola(bs.slice(1)) }} />}
       </Modal>
     </>
   )
@@ -168,8 +170,10 @@ function FormPedido({ b, cadenas, sucs, prods, pcs, stock, fotos, colores, verPr
   const [agregar, setAgregar] = useState('')
   const [msg, setMsg] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  const [guardarCodigo, setGuardarCodigo] = useState(true)
-  const [mapeo, setMapeo] = useState<Record<string, string>>({})
+  const [recordar, setRecordar] = useState(true)
+  const [nuevosProds, setNuevosProds] = useState<Prod[]>([])
+  const [nuevasSucs, setNuevasSucs] = useState<Suc[]>([])
+  prods = [...prods, ...nuevosProds]; sucs = [...sucs, ...nuevasSucs]
   const set = (k: Partial<Borrador>) => setC(x => ({ ...x, ...k }))
   const setLinea = (i: number, k: Partial<Item>) => setC(x => ({ ...x, lineas: x.lineas.map((l, j) => j === i ? { ...l, ...k } : l) }))
   const prodDe = (id: string) => prods.find(p => p.id === id)
@@ -188,6 +192,56 @@ function FormPedido({ b, cadenas, sucs, prods, pcs, stock, fotos, colores, verPr
       const pc = x.cadena_id ? precioDe(pcs, pid, x.cadena_id, x.sucursal_id, x.fecha_pedido) : undefined
       return { ...x, lineas: [...x.lineas, { producto_id: pid, cantidad, precio_unitario: precio ?? pc?.precio ?? 0, descuento_pct: 0, codigo_comercial: codigo ?? pc?.codigo_comercial ?? null }] }
     })
+  }
+
+  // Guarda el código de la orden para reconocerlo la próxima vez (código de barras del producto y código/precio del cliente)
+  async function recordarCodigo(p: Prod, d: LineaDesconocida) {
+    if (!recordar) return
+    if (!p.codigo_barras && /^\d{8,14}$/.test(d.codigo) && puede('catalogo', true))
+      await supabase.from('productos').update({ codigo_barras: d.codigo }).eq('id', p.id)
+    if (c.cadena_id && puede('precios', true))
+      await supabase.from('producto_cliente').insert({ producto_id: p.id, cadena_id: c.cadena_id, codigo_comercial: d.codigo, precio: d.precio, vigente_desde: c.fecha_pedido })
+  }
+  async function crearProducto(d: LineaDesconocida): Promise<Prod | null> {
+    const datos = productoDesdeTexto(d.descripcion || d.codigo)
+    let categoria_id: string | null = null, sabor_id: string | null = null
+    if (datos.categoria) categoria_id = (await supabase.from('categorias').select('id').eq('nombre', datos.categoria).maybeSingle()).data?.id ?? null
+    if (datos.sabor) {
+      const { data: sabs } = await supabase.from('sabores').select('id,nombre')
+      sabor_id = (sabs || []).find(x => normalizar(x.nombre) === normalizar(datos.sabor!))?.id ?? null
+      if (!sabor_id) {
+        const PASTEL = ['#F6D3D8', '#CDEBD9', '#DFD6F2', '#F8DCC4', '#FFF1C9', '#D7ECF7', '#E8D5C4', '#F3E3C3']
+        const r = await supabase.from('sabores').insert({ nombre: datos.sabor, color: PASTEL[(sabs || []).length % PASTEL.length] }).select('id').single()
+        sabor_id = r.data?.id ?? null
+      }
+    }
+    const { data, error } = await supabase.from('productos').insert({
+      codigo_interno: d.codigo, codigo_barras: /^\d{8,14}$/.test(d.codigo) ? d.codigo : null, nombre_comercial: datos.nombre,
+      gramaje_g: datos.gramaje, categoria_id, sabor_id, estado: 'activo'
+    }).select('id,nombre_comercial,codigo_interno,codigo_barras,foto_path,sabor_id,estado,gramaje_g').single()
+    if (error) { setMsg(errorTexto(error)); return null }
+    const p = data as Prod
+    setNuevosProds(x => [...x, p])
+    if (c.cadena_id && puede('precios', true))
+      await supabase.from('producto_cliente').insert({ producto_id: p.id, cadena_id: c.cadena_id, codigo_comercial: d.codigo, precio: d.precio, vigente_desde: c.fecha_pedido })
+    return p
+  }
+  async function resolver(d: LineaDesconocida, pid: string) {
+    setMsg('')
+    const p = pid === 'nuevo' ? await crearProducto(d) : prodDe(pid) || null
+    if (!p) return
+    if (pid !== 'nuevo') await recordarCodigo(p, d)
+    agregarProducto(p.id, d.cantidad || 1, d.precio, d.codigo)
+    setC(x => ({ ...x, desconocidas: (x.desconocidas || []).filter(y => y !== d) }))
+  }
+  async function crearTodos() {
+    for (const d of [...(c.desconocidas || [])]) await resolver(d, 'nuevo')
+  }
+  async function crearSucursal() {
+    if (!c.sucursalTexto || !c.cadena_id) return
+    const { data, error } = await supabase.from('sucursales').insert({ cadena_id: c.cadena_id, nombre: c.sucursalTexto }).select('id,nombre,cadena_id,activo,ciudad').single()
+    if (error) return setMsg(errorTexto(error))
+    setNuevasSucs(x => [...x, data as Suc]); cambiarCliente(c.cadena_id, data.id); set({ sucursalTexto: null })
   }
 
   const subtotal = c.lineas.reduce((s, l) => s + l.cantidad * l.precio_unitario * (1 - l.descuento_pct / 100), 0)
@@ -211,14 +265,6 @@ function FormPedido({ b, cadenas, sucs, prods, pcs, stock, fotos, colores, verPr
     if (error) { setOcupado(false); return setMsg(/pedidos_cadena_id_numero_key|duplicate/.test(error.message) ? 'Ya existe un pedido con ese número para este cliente.' : errorTexto(error)) }
     const estado = c.estado || 'recibido'
     if (totalFalta > 0 && estado === 'recibido') await supabase.from('pedidos').update({ estado: 'pendiente_produccion' }).eq('id', data)
-    // Guarda los códigos que se reconocieron a mano en el PDF para la próxima vez
-    if (guardarCodigo && puede('precios', true)) {
-      const nuevos = Object.entries(mapeo).filter(([, pid]) => pid).map(([codigo, pid]) => {
-        const l = c.lineas.find(x => x.producto_id === pid)
-        return { producto_id: pid, cadena_id: c.cadena_id, codigo_comercial: codigo, precio: l?.precio_unitario ?? null, vigente_desde: c.fecha_pedido }
-      })
-      if (nuevos.length) await supabase.from('producto_cliente').insert(nuevos)
-    }
     setOcupado(false)
     listo(`Pedido ${c.numero} guardado.${totalFalta ? ` Faltan ${totalFalta} unidades: quedó como pendiente de producción.` : ' Hay stock para todo.'}`)
   }
@@ -237,25 +283,28 @@ function FormPedido({ b, cadenas, sucs, prods, pcs, stock, fotos, colores, verPr
         {verPrecios && <Campo label="IVA (%)"><input type="number" min="0" step="0.01" value={c.iva_pct} onChange={e => set({ iva_pct: Number(e.target.value) })} /></Campo>}
       </div>
 
+      {c.sucursalTexto && !c.sucursal_id && <Aviso tipo="error">La sucursal "{c.sucursalTexto}" de la orden no está registrada.{' '}
+        {puede('clientes', true) && c.cadena_id && <button type="button" className="btn-claro chico" onClick={crearSucursal}>Crear sucursal {c.sucursalTexto}</button>}</Aviso>}
       {!!c.desconocidas?.length && <div className="tarjeta" style={{ background: 'var(--crema)' }}>
-        <h3>Líneas del PDF que no reconocí</h3>
-        <p className="nota">Elige a qué producto corresponde cada código y se agrega al pedido.</p>
-        {c.desconocidas.map((d, i) => <div key={i} className="fila-form" style={{ alignItems: 'center' }}>
-          <span className="detalle" style={{ flex: '2 1 260px' }}>{d.texto}</span>
-          <select value={mapeo[d.codigo] || ''} aria-label="Producto" onChange={e => {
-            const pid = e.target.value; setMapeo(m => ({ ...m, [d.codigo]: pid }))
-            if (pid) { agregarProducto(pid, d.cantidad || 1, d.precio, d.codigo); set({ desconocidas: c.desconocidas!.filter((_, j) => j !== i) }) }
-          }}><option value="">¿Qué producto es {d.codigo}?</option>{prods.filter(p => p.estado !== 'inactivo').map(p => <option key={p.id} value={p.id}>{p.nombre_comercial}</option>)}</select>
+        <div className="encabezado" style={{ marginBottom: 6 }}><h3>Productos de la orden que no están en tu catálogo</h3>
+          {puede('catalogo', true) && <button type="button" className="btn-claro chico" onClick={crearTodos}>Crear todos en el catálogo</button>}</div>
+        <p className="nota">Elige el producto de tu catálogo o créalo con los datos de la orden (nombre, gramaje, sabor y código de barras). Después puedes completar la foto y lo demás en Catálogo.</p>
+        {c.desconocidas.map(d => <div key={d.codigo} className="fila-form" style={{ alignItems: 'center' }}>
+          <span style={{ flex: '2 1 260px' }}><b>{d.descripcion || d.codigo}</b><span className="detalle"> · {d.codigo} · {cant(d.cantidad)} u.{d.precio != null ? ` · ${dinero(d.precio)}` : ''}</span></span>
+          <select value="" aria-label="Producto" onChange={e => e.target.value && resolver(d, e.target.value)}>
+            <option value="">¿Qué producto es?</option>
+            {puede('catalogo', true) && <option value="nuevo">+ Crear "{productoDesdeTexto(d.descripcion || d.codigo).nombre}"</option>}
+            {prods.filter(p => p.estado !== 'inactivo').map(p => <option key={p.id} value={p.id}>{p.nombre_comercial}</option>)}</select>
         </div>)}
+        <label className="check"><input type="checkbox" checked={recordar} onChange={e => setRecordar(e.target.checked)} /> Recordar estos códigos para las próximas órdenes</label>
       </div>}
-      {Object.values(mapeo).some(Boolean) && puede('precios', true) && <label className="check"><input type="checkbox" checked={guardarCodigo} onChange={e => setGuardarCodigo(e.target.checked)} /> Recordar estos códigos para este cliente (se guardan en Precios por cliente)</label>}
 
       <div className="tabla-env"><table className="lineas-ped"><thead><tr><th>Producto</th><th>Código cliente</th><th>Cantidad</th>
         {verPrecios && <><th>Precio</th><th>Desc. %</th><th className="n">Subtotal</th></>}<th>Stock</th><th></th></tr></thead><tbody>
         {c.lineas.map((l, i) => { const p = prodDe(l.producto_id); return <tr key={l.producto_id}>
           <td><div className="prod-celda"><Mini url={p?.foto_path ? fotos[p.foto_path] : undefined} color={p?.sabor_id ? colores[p.sabor_id] : undefined} nombre={p?.nombre_comercial || '?'} tam={36} />
             <span><b>{p?.nombre_comercial}</b><small>{p?.codigo_interno}</small></span></div></td>
-          <td><input value={l.codigo_comercial || ''} onChange={e => setLinea(i, { codigo_comercial: e.target.value || null })} aria-label="Código del cliente" style={{ width: 130 }} /></td>
+          <td><input value={l.codigo_comercial || ''} onChange={e => setLinea(i, { codigo_comercial: e.target.value || null })} aria-label="Código del cliente" style={{ width: 160 }} /></td>
           <td><input className="num" type="number" min={Math.max(1, l.despachado || 0)} step="1" value={l.cantidad} onChange={e => setLinea(i, { cantidad: Math.round(Number(e.target.value)) })} aria-label="Cantidad" /></td>
           {verPrecios && <>
             <td><input className="num" type="number" min="0" step="0.0001" value={l.precio_unitario} onChange={e => setLinea(i, { precio_unitario: Number(e.target.value) })} aria-label="Precio" /></td>
@@ -359,7 +408,7 @@ function Detalle({ p, prods, fotos, colores, verPrecios, editar, cambio, editarP
 }
 
 function Importar({ cadenas, sucs, prods, pcs, peds, iva, hoy: H, leido }: {
-  cadenas: Cadena[]; sucs: Suc[]; prods: Prod[]; pcs: PC[]; peds: Pedido[]; iva: number; hoy: string; leido: (b: Borrador) => void
+  cadenas: Cadena[]; sucs: Suc[]; prods: Prod[]; pcs: PC[]; peds: Pedido[]; iva: number; hoy: string; leido: (b: Borrador[]) => void
 }) {
   const conorque = cadenas.find(c => /conorque|tiendas del sur/i.test(c.nombre))
   const [cadena, setCadena] = useState(conorque?.id || '')
@@ -391,31 +440,46 @@ function Importar({ cadenas, sucs, prods, pcs, peds, iva, hoy: H, leido }: {
         codigos.set(norm(pc.codigo_comercial!), { producto_id: pc.producto_id, codigo_comercial: pc.codigo_comercial, precio: pc.precio })
       for (const [k, v] of [...codigos]) if (/^0+\d/.test(k)) codigos.set(k.replace(/^0+/, ''), v)
       const o = interpretar(lineas, hash, codigos)
-      // Sucursal: la de nombre más largo que aparezca en el texto
-      const suc = sucs.filter(s => s.cadena_id === cid && plano.includes(normalizar(s.nombre))).sort((a, b) => b.nombre.length - a.nombre.length)[0]
-      const avisos: string[] = []
-      const dupHash = peds.find(p => p.archivo_hash === hash)
-      if (dupHash) avisos.push(`Este mismo archivo ya se importó como el pedido ${dupHash.numero}.`)
-      const dupNum = o.numero && peds.find(p => p.numero === o.numero && p.cadena_id === cid)
-      if (dupNum) avisos.push(`Ya existe el pedido ${o.numero} para este cliente.`)
-      if (!o.lineas.length) avisos.push('No encontré productos con códigos conocidos. Revisa las líneas no reconocidas o agrega los productos a mano.')
-      // Junta líneas repetidas del mismo producto
-      const lineasPed: Item[] = []
-      for (const l of o.lineas) {
-        const x = lineasPed.find(y => y.producto_id === l.producto_id)
-        if (x) x.cantidad += l.cantidad
-        else {
-          const pc = cid ? precioDe(pcs, l.producto_id, cid, suc?.id || null, o.fechaPedido || H) : undefined
-          lineasPed.push({ producto_id: l.producto_id, codigo_comercial: l.codigo, cantidad: l.cantidad, precio_unitario: l.precio ?? pc?.precio ?? 0, descuento_pct: 0 })
-        }
+      const clave = (t: string) => normalizar(t).replace(/\b(de|del|la|el)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim()
+      const sucDe = (alm: string | null) => {
+        const lista = sucs.filter(s => s.cadena_id === cid)
+        if (alm) return lista.find(s => clave(s.nombre) === clave(alm)) || lista.find(s => clave(s.nombre).includes(clave(alm)) || clave(alm).includes(clave(s.nombre)))
+        return lista.filter(s => plano.includes(normalizar(s.nombre))).sort((a, b) => b.nombre.length - a.nombre.length)[0]
       }
+      // Una orden puede traer varios almacenes: se arma un pedido por cada uno
+      const almacenes: (string | null)[] = [...new Set([...o.lineas.map(l => l.almacen), ...o.desconocidas.map(d => d.almacen)])]
+      if (!almacenes.length) almacenes.push(null)
+      const fechaPed = o.fechaPedido && o.fechaPedido <= H ? o.fechaPedido : H
+      const borradores: Borrador[] = almacenes.map((alm, idx) => {
+        const suc = sucDe(alm)
+        const avisos: string[] = []
+        if (idx === 0) {
+          const dupHash = peds.find(p => p.archivo_hash === hash)
+          if (dupHash) avisos.push(`Este mismo archivo ya se importó como el pedido ${dupHash.numero}.`)
+        }
+        const numero = (o.numero || '') + (almacenes.length > 1 ? `-${idx + 1}` : '')
+        if (o.numero && peds.find(p => p.numero === numero && p.cadena_id === cid)) avisos.push(`Ya existe el pedido ${numero} para este cliente.`)
+        if (!o.fechaEntrega) avisos.push('La orden no trae fecha de entrega: revisa la que puse.')
+        const lineasPed: Item[] = []
+        for (const l of o.lineas.filter(x => x.almacen === alm)) {
+          const x = lineasPed.find(y => y.producto_id === l.producto_id)
+          if (x) x.cantidad += l.cantidad
+          else {
+            const pc = cid ? precioDe(pcs, l.producto_id, cid, suc?.id || null, fechaPed) : undefined
+            lineasPed.push({ producto_id: l.producto_id, codigo_comercial: l.codigo, cantidad: l.cantidad, precio_unitario: l.precio ?? pc?.precio ?? 0, descuento_pct: 0 })
+          }
+        }
+        return {
+          numero, origen: 'pdf', cadena_id: cid, sucursal_id: suc?.id || null, sucursalTexto: suc ? null : alm,
+          fecha_pedido: fechaPed, fecha_entrega: o.fechaEntrega && o.fechaEntrega >= fechaPed ? o.fechaEntrega : sumarDias(H > fechaPed ? H : fechaPed, 3),
+          iva_pct: o.ivaPct ?? iva, observaciones: `Importado de ${file.name}${alm && almacenes.length > 1 ? ` · almacén ${alm}` : ''}`,
+          archivo_hash: idx === 0 ? hash : null, es_prueba: false, lineas: lineasPed, desconocidas: o.desconocidas.filter(d => d.almacen === alm), avisos
+        }
+      })
+      if (!o.lineas.length && !o.desconocidas.length) borradores[0].avisos!.push('No encontré productos en la orden. Agrégalos a mano.')
       setTexto(lineas)
       setLeyendo(false)
-      leido({
-        numero: o.numero || '', origen: 'pdf', cadena_id: cid, sucursal_id: suc?.id || null, fecha_pedido: o.fechaPedido && o.fechaPedido <= H ? o.fechaPedido : H,
-        fecha_entrega: o.fechaEntrega || sumarDias(H, 3), iva_pct: iva, observaciones: `Importado de ${file.name}`, archivo_hash: hash, es_prueba: false,
-        lineas: lineasPed, desconocidas: o.desconocidas, avisos
-      })
+      leido(borradores)
     } catch (err) {
       setLeyendo(false)
       setMsg('No pude leer el PDF: ' + errorTexto(err))

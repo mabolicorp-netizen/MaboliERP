@@ -2,12 +2,15 @@
 // Todo se hace en el navegador: el PDF no se sube a ningún servidor.
 
 export type CodigoConocido = { producto_id: string; codigo_comercial: string | null; precio: number | null }
-export type LineaLeida = { producto_id: string; codigo: string; cantidad: number; precio: number | null; texto: string }
-export type LineaDesconocida = { codigo: string; cantidad: number | null; precio: number | null; texto: string }
+export type LineaLeida = { producto_id: string; codigo: string; cantidad: number; precio: number | null; texto: string; almacen: string | null }
+export type LineaDesconocida = { codigo: string; cantidad: number | null; precio: number | null; texto: string; descripcion: string | null; almacen: string | null }
 export type OrdenLeida = {
-  hash: string; numero: string | null; fechaPedido: string | null; fechaEntrega: string | null
+  hash: string; numero: string | null; fechaPedido: string | null; fechaEntrega: string | null; ivaPct: number | null
   cadenaTexto: string; lineas: LineaLeida[]; desconocidas: LineaDesconocida[]; texto: string[]
 }
+
+// Fila de la orden de Conorque: "# Código  Descripción  Almacén  U.M  Cant.  Precio  Total"
+const FILA_CONORQUE = /^\s*\d+\s+(\d{6,14})\s{3,}(.+?)\s{3,}(.+?)\s{3,}([A-Za-zÁÉÍÓÚáéíóú.]+)\s{3,}([\d.,]+)\s{3,}([\d.,]+)\s{3,}([\d.,]+)\s*$/
 
 export async function huella(buf: ArrayBuffer) {
   const h = await crypto.subtle.digest('SHA-256', buf)
@@ -95,7 +98,18 @@ export function interpretar(texto: string[], hash: string, codigos: Map<string, 
   fechaEntrega ||= ordenadas.find(f => !fechaPedido || f > fechaPedido) || null
 
   const lineas: LineaLeida[] = [], desconocidas: LineaDesconocida[] = []
+  const buscar = (k: string) => codigos.get(k) || codigos.get(k.replace(/^0+/, ''))
   for (const l of texto) {
+    const fc = l.match(FILA_CONORQUE)
+    if (fc) {
+      const [, cod, desc, alm, , qt, pr] = fc
+      const cantidad = aNumero(qt), precio = aNumero(pr), c = buscar(cod)
+      if (cantidad) {
+        if (c) lineas.push({ producto_id: c.producto_id, codigo: c.codigo_comercial || cod, cantidad, precio: precio ?? c.precio, texto: l, almacen: alm.trim() })
+        else desconocidas.push({ codigo: cod, cantidad, precio, texto: l, descripcion: desc.trim(), almacen: alm.trim() })
+        continue
+      }
+    }
     const tokens = l.split(/\s+/).filter(Boolean)
     let encontrado: { k: string; c: CodigoConocido; i: number } | null = null
     tokens.forEach((t, i) => {
@@ -109,14 +123,16 @@ export function interpretar(texto: string[], hash: string, codigos: Map<string, 
     const { cantidad, precio } = cantidadPrecio(despues.length ? despues : nums)
     if (encontrado) {
       const e = encontrado as { k: string; c: CodigoConocido }
-      if (cantidad) lineas.push({ producto_id: e.c.producto_id, codigo: e.c.codigo_comercial || e.k, cantidad, precio: precio ?? e.c.precio, texto: l })
+      if (cantidad) lineas.push({ producto_id: e.c.producto_id, codigo: e.c.codigo_comercial || e.k, cantidad, precio: precio ?? e.c.precio, texto: l, almacen: null })
     } else {
       const cod = tokens.find(t => /^\d{6,14}$/.test(t))
-      if (cod && cantidad && nums.length >= 2) desconocidas.push({ codigo: cod, cantidad, precio, texto: l })
+      if (cod && cantidad && nums.length >= 2) desconocidas.push({ codigo: cod, cantidad, precio, texto: l, descripcion: null, almacen: null })
     }
   }
   const cadenaTexto = sinAcentos(todo)
-  return { hash, numero, fechaPedido, fechaEntrega, cadenaTexto, lineas, desconocidas, texto }
+  const iva = todo.match(/IVA\s*\(?\s*(\d+(?:[.,]\d+)?)\s*%/i)
+  const ivaPct = iva ? aNumero(iva[1]) : null
+  return { hash, numero, fechaPedido, fechaEntrega, ivaPct, cadenaTexto, lineas, desconocidas, texto }
 }
 
 /** Busca cantidad × precio = total entre los números de la línea; si no, toma el primer entero y el primer decimal */
@@ -133,3 +149,13 @@ function cantidadPrecio(nums: { t: string; n: number }[]): { cantidad: number | 
 }
 
 export const normalizar = sinAcentos
+
+/** Datos para crear un producto desde la descripción de la orden: "MERENGUE DE COCO MABOLI 20GR" */
+export function productoDesdeTexto(desc: string) {
+  const g = desc.match(/(\d+(?:[.,]\d+)?)\s*(?:G|GR|GRS|GRAMOS)\b/i)
+  const limpio = desc.replace(/\bMABOLI\b/i, '').replace(/\s+/g, ' ').trim()
+  const nombre = limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase().replace(/(\d)\s*gr?s?\b/, '$1 g')
+  const categoria = /merengue/i.test(desc) ? 'Merengues' : /galleta/i.test(desc) ? 'Galletas' : null
+  const sabor = desc.replace(/\bMABOLI\b.*$/i, '').replace(/^\s*(MERENGUES?|GALLETAS?)\s+(DE\s+)?/i, '').replace(/(\d+(?:[.,]\d+)?)\s*(G|GR|GRS)\b/i, '').trim()
+  return { nombre, gramaje: g ? aNumero(g[1]) : null, categoria, sabor: sabor ? sabor.charAt(0).toUpperCase() + sabor.slice(1).toLowerCase() : null }
+}
