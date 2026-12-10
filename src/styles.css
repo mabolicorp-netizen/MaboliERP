@@ -188,3 +188,30 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .receta-card small { color: var(--suave); }
 .zona-pdf { border: 2px dashed var(--cafe-claro); border-radius: var(--radio); padding: 24px; text-align: center; background: var(--crema); }
 .btn.chico-b { min-height: 34px; padding: 4px 10px; font-size: 14px; }
+
+/* Fase 3 */
+.btn.grande, .btn-claro.grande { min-height: 56px; padding: 10px 22px; font-size: 17px; flex: 1 1 200px; }
+.jornada .marcas { margin-bottom: 10px; }
+.barra-avance { height: 10px; border-radius: 10px; background: var(--crema-2); overflow: hidden; margin: 6px 0 2px; }
+.barra-avance i { display: block; height: 100%; background: var(--ok); border-radius: 10px; }
+.barra-avance i.ambar { background: var(--aviso); }
+.barra-avance i.rojo { background: var(--alerta); }
+.plan-hoy { display: grid; gap: 10px; }
+.plan-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--linea); border-radius: var(--radio); background: #fff; }
+.plan-item > div { flex: 1; }
+.dias-plan { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.dia-plan { padding: 14px; border: 1px solid var(--linea); border-radius: var(--radio); background: #fff; box-shadow: var(--sombra); }
+.dia-plan.pasado { opacity: .7; }
+.dia-plan header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; text-transform: capitalize; }
+.dia-plan header b { margin-right: 6px; }
+.dia-plan ul { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.dia-plan li .estado { margin-left: 6px; }
+.dia-plan small, .plan-item small { color: var(--suave); }
+.tabla.semana td { vertical-align: top; min-width: 90px; }
+.turno { position: relative; display: grid; font-size: 13px; padding: 4px 22px 4px 8px; margin-bottom: 4px; border-radius: 8px; background: var(--menta); color: var(--tinta); }
+.turno small { color: var(--suave); }
+.turno .x { position: absolute; top: 0; right: 2px; border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--alerta); }
+.lineas-ped .x { border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--alerta); }
+.dia-nav { display: flex; gap: 8px; align-items: center; }
+.dia-nav input { flex: 1; min-width: 0; }
+.dia-nav .btn-claro { flex: 0 0 auto; min-width: 48px; }

@@ -24,11 +24,16 @@ export default function Materiales({ grupo }: { grupo: 'materias' | 'empaques' }
   const [mov, setMov] = useState<{ m: Material; modo: 'entrada' | 'salida' | 'conteo' } | null>(null)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
+  const [reserva, setReserva] = useState<Record<string, number>>({})
+  const [llega, setLlega] = useState<Record<string, number>>({})
 
   const cargar = useCallback(async () => {
     const { data, error } = await supabase.from('v_materiales').select('*').in('tipo', tipos).order('nombre')
     if (error) { setError(errorTexto(error)); return }
     setMats(data as Material[])
+    const [r, l] = await Promise.all([supabase.from('v_material_reservas').select('material_id,reservado'), supabase.from('v_material_por_recibir').select('material_id,por_recibir')])
+    setReserva(Object.fromEntries((r.data || []).map(x => [x.material_id, Number(x.reservado)])))
+    setLlega(Object.fromEntries((l.data || []).map(x => [x.material_id, Number(x.por_recibir)])))
     if (verCostos) {
       const { data: c } = await supabase.from('material_costos').select('material_id,costo_promedio,ultimo_precio_compra')
       setCostos(Object.fromEntries((c || []).map(r => [r.material_id, { prom: Number(r.costo_promedio), ultimo: r.ultimo_precio_compra == null ? null : Number(r.ultimo_precio_compra) }])))
@@ -70,7 +75,9 @@ export default function Materiales({ grupo }: { grupo: 'materias' | 'empaques' }
             <td data-l="Nombre"><b>{m.nombre}</b>{m.es_prueba && <em className="chip prueba">PRUEBA</em>}<div className="detalle">{[m.codigo, m.proveedor].filter(Boolean).join(' · ')}</div></td>
             {grupo === 'empaques' && <td data-l="Tipo">{TIPOS_MAT[m.tipo]}</td>}
             <td data-l="Stock" className={`n ${m.bajo_minimo ? 'alerta' : ''}`}>{cant(m.stock)} {m.unidad}
-              {m.unidad_compra && m.factor_compra > 1 && <div className="detalle">≈ {cant(m.stock / m.factor_compra, 2)} {m.unidad_compra}</div>}</td>
+              {m.unidad_compra && m.factor_compra > 1 && <div className="detalle">≈ {cant(m.stock / m.factor_compra, 2)} {m.unidad_compra}</div>}
+              {reserva[m.id] > 0 && <div className={`detalle ${reserva[m.id] > m.stock ? 'alerta' : ''}`}>reservado {cant(reserva[m.id])} · libre {cant(m.stock - reserva[m.id])}</div>}
+              {llega[m.id] > 0 && <div className="detalle">por llegar {cant(llega[m.id])}</div>}</td>
             <td data-l="Mínimo" className="n">{cant(m.stock_minimo)} {m.unidad}</td>
             <td data-l="Próx. vence" className={`nw ${m.proximo_vencimiento && m.proximo_vencimiento <= sumarDias(H, 30) ? 'alerta' : ''}`}>{fecha(m.proximo_vencimiento)}</td>
             {verCostos && <td data-l="Costo prom." className="n">{costos[m.id] ? `${dinero(costos[m.id].prom)} / ${m.unidad}` : '—'}</td>}

@@ -55,3 +55,10 @@
 5. Finanzas, cheques, cobros, pagos, distribución de fondos, remuneración de la propietaria, nómina.
 6. Reportes PDF/Excel, presupuestos, rentabilidad, calidad, maquinaria.
 7. Asistente inteligente, dashboard completo, pruebas integrales, despliegue final.
+
+## Fase 3 — Producción, personal y compras (lista)
+- Migración `supabase/migrations/0004_fase3.sql`.
+- **Personal**: trabajadores (vinculados a su usuario), sueldo con historial, horarios por semana, marcaciones desde el celular con hora del servidor, horas del mes con avisos al 75/90/100 %.
+- **Registro diario**: el personal marca su jornada, ve el plan del día y registra paradas, unidades, merma y consumo real vs. receta. La administradora aprueba: entra el producto a bodega por lote y se descuentan materiales.
+- **Planificación inteligente**: toma faltantes de pedidos (listo un día antes de la entrega) y reposición del mínimo; reparte por días de producción, feriados, horarios, máximo de sabores (prefiere 2) y paradas por día; avisa atrasos, falta de capacidad, productos sin receta y materiales insuficientes. Aprobar un día reserva los materiales.
+- **Compras**: proveedores con precios, sugeridos (reservado + plan + mínimo − stock − por llegar), órdenes de compra (texto para WhatsApp), recepción parcial o total con foto/PDF de factura, costo promedio y vencimiento del pago según crédito.

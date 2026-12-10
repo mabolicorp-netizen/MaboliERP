@@ -11,6 +11,7 @@ export default function Inicio() {
   const [n, setN] = useState({ productos: 0, sucursales: 0, pendientesUsuarios: 0, prueba: 0 })
   const [perchados, setPerchados] = useState<Perchado[]>([])
   const [f2, setF2] = useState({ pedidos: 0, faltantes: 0, entregas: [] as Entrega[], fabricar: 0, porVencer: 0, criticos: 0 })
+  const [f3, setF3] = useState({ porAprobar: 0, hoyParadas: 0, ocPorRecibir: 0, ocAtrasadas: 0 })
   const H = hoy()
 
   useEffect(() => {
@@ -40,6 +41,15 @@ export default function Inicio() {
         fabricar: stock.reduce((a, r) => a + r.a_fabricar, 0), porVencer: stock.reduce((a, r) => a + r.por_vencer, 0), criticos: ('count' in cr ? cr.count : 0) || 0
       })
     })
+    Promise.all([
+      puede('produccion') || puede('inventario') ? supabase.from('produccion_registros').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente') : Promise.resolve({ count: 0 }),
+      puede('produccion') || puede('inventario') ? supabase.from('produccion_ordenes').select('paradas').eq('fecha', H).in('estado', ['planificada', 'aprobada', 'en_proceso']) : Promise.resolve({ data: [] }),
+      puede('compras') ? supabase.from('ordenes_compra').select('fecha_esperada').in('estado', ['enviada', 'parcial']) : Promise.resolve({ data: [] })
+    ]).then(([a, b, c]) => {
+      const oc = ('data' in c ? c.data || [] : []) as { fecha_esperada: string | null }[]
+      setF3({ porAprobar: ('count' in a ? a.count : 0) || 0, hoyParadas: (('data' in b ? b.data : []) as { paradas: number }[] || []).reduce((s, o) => s + Number(o.paradas), 0),
+        ocPorRecibir: oc.length, ocAtrasadas: oc.filter(o => o.fecha_esperada && o.fecha_esperada < H).length })
+    })
   }, [puede, esAdmin, H])
 
   return (
@@ -54,6 +64,9 @@ export default function Inicio() {
         {(puede('inventario') || puede('pedidos')) && <Link to="/inventario/terminados" className={`kpi ${f2.fabricar ? 'alerta' : ''}`}><b>{f2.fabricar}</b><span>unidades por fabricar</span></Link>}
         {(puede('inventario') || puede('pedidos')) && <Link to="/inventario/terminados" className={`kpi ${f2.porVencer ? 'alerta' : ''}`}><b>{f2.porVencer}</b><span>unidades próximas a vencer</span></Link>}
         {puede('inventario') && <Link to="/inventario/materias" className={`kpi ${f2.criticos ? 'alerta' : ''}`}><b>{f2.criticos}</b><span>materiales bajo el mínimo</span></Link>}
+        {(puede('produccion') || puede('inventario')) && <Link to="/produccion/registro" className="kpi"><b>{f3.hoyParadas}</b><span>paradas programadas hoy</span></Link>}
+        {(puede('produccion') || puede('inventario')) && <Link to="/produccion/registro" className={`kpi ${f3.porAprobar ? 'alerta' : ''}`}><b>{f3.porAprobar}</b><span>registros de producción por aprobar</span></Link>}
+        {puede('compras') && <Link to="/compras/recepcion" className={`kpi ${f3.ocAtrasadas ? 'alerta' : ''}`}><b>{f3.ocPorRecibir}</b><span>compras por recibir{f3.ocAtrasadas ? ` (${f3.ocAtrasadas} atrasadas)` : ''}</span></Link>}
         {esAdmin && <Link to="/config/usuarios" className={`kpi ${n.pendientesUsuarios ? 'alerta' : ''}`}><b>{n.pendientesUsuarios}</b><span>usuarios por aprobar</span></Link>}
       </div>
       {n.prueba > 0 && <p className="nota">Hay {n.prueba} productos marcados como PRUEBA.</p>}
@@ -65,7 +78,7 @@ export default function Inicio() {
       </ul></section>}
       <section className="tarjeta texto">
         <h2>Lo que viene</h2>
-        <p>Las ventas, cobros, utilidad, producción programada, devoluciones y horas del personal aparecen aquí a medida que se activan sus módulos (fases 3 a 7). Cada indicador llevará a su módulo.</p>
+        <p>Las ventas, cobros, utilidad y devoluciones aparecen aquí a medida que se activan sus módulos (fases 4 a 7). Cada indicador llevará a su módulo.</p>
       </section>
     </>
   )

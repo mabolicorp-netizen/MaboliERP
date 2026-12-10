@@ -19,6 +19,12 @@ import Materiales from './pages/Materiales'
 import Movimientos from './pages/Movimientos'
 import Recetas from './pages/Recetas'
 import Costos from './pages/Costos'
+import Trabajadores from './pages/Trabajadores'
+import Asistencia from './pages/Asistencia'
+import RegistroProduccion from './pages/RegistroProduccion'
+import PlanProduccion from './pages/PlanProduccion'
+import Proveedores from './pages/Proveedores'
+import { OrdenesCompra, RecepcionCompras, SugeridosCompra } from './pages/Compras'
 
 export default function App() {
   const { cargando, session, perfil, puede, salir } = useAuth()
@@ -58,6 +64,14 @@ export default function App() {
           <Route path="/inventario/lotes" element={<Movimientos />} />
           <Route path="/produccion/recetas" element={<Recetas />} />
           <Route path="/produccion/costos" element={<Costos />} />
+          <Route path="/produccion/plan" element={<PlanProduccion />} />
+          <Route path="/produccion/registro" element={<RegistroProduccion />} />
+          <Route path="/personal/trabajadores" element={<Trabajadores />} />
+          <Route path="/personal/asistencia" element={<Asistencia />} />
+          <Route path="/compras/proveedores" element={<Proveedores />} />
+          <Route path="/compras/sugeridos" element={<SugeridosCompra />} />
+          <Route path="/compras/ordenes" element={<OrdenesCompra key="o" />} />
+          <Route path="/compras/recepcion" element={<RecepcionCompras key="r" />} />
           <Route path="/config/usuarios" element={<Usuarios />} />
           <Route path="/config/parametros" element={<Parametros />} />
           <Route path="/config/auditoria" element={<Auditoria />} />
