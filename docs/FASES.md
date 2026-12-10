@@ -80,3 +80,15 @@
 - **Roles de pago**: horas de las marcaciones, IESS, décimos, fondos de reserva, anticipos, impresión; pago sólo por la administradora. Parámetros laborales editables (verificar con el contador).
 - **Remuneración de la propietaria** separada de sus retiros personales; **obligaciones laborales** (planilla IESS, décimos acumulados).
 - Migración: `supabase/migrations/0006_fase5.sql`.
+
+## Fase 6 — Reportes, presupuestos, rentabilidad, calidad y maquinaria
+
+Migración: `supabase/migrations/0007_fase6.sql` (correr en el editor SQL de Supabase; si aparece el aviso de RLS, elegir "Run without RLS": el script activa RLS él mismo).
+
+- **Maquinaria** (`/produccion/maquinaria`): máquinas, inversión, vida útil, mantenimientos preventivos y correctivos, próximo mantenimiento, impacto antes/después y meses para recuperar la inversión con datos reales.
+- **Estabilidad y productividad** (`/produccion/estabilidad`): unidades por parada, kg/hora, unidades por hora-persona, merma, consumo real vs receta, semáforo con rangos configurables (`estab_verde_pct`, `estab_amarillo_pct`) y registro de causas y acciones.
+- **Presupuestos, flujo de efectivo y rentabilidad** (`/finanzas/...`): presupuesto mensual/anual por categoría, proyección 7/15/30/60/90 días con 3 escenarios, punto de equilibrio, rentabilidad por producto, sabor, gramaje, cadena, sucursal y canal, simuladores.
+- **Calidad** (`/calidad/...`): trazabilidad de lotes, bloqueo/liberación con motivo, controles (limpieza, higiene, peso neto…), documentos sanitarios con vencimientos (incluye calificación artesanal) y acciones correctivas (no se cierran sin verificación).
+- **Calendario operativo** (`/calendario`): mes, semana y día con producción, horarios, entregas, perchados, cobros, pagos, sueldos, IESS, feriados, caducidades, mantenimientos y renovaciones.
+- **Reportes** (`/reportes/...`): 9 informes mensuales en PDF (logo, colores, gráficos, numeración de páginas) y Excel, comparación con el mes anterior, promedio histórico y presupuesto, recomendaciones con datos reales e información insuficiente señalada; cierres guardados como versiones históricas; indicadores con semáforo; comparaciones de hasta 24 meses; exportaciones a Excel.
+- Rol producción recibe acceso a maquinaria. Roles de pago aplican el régimen artesanal cuando `regimen_artesanal = true`.

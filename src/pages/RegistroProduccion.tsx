@@ -172,6 +172,9 @@ function FormRegistro({ dia, orden, prods, vers, mats, formulas, listo }: {
   const [extra, setExtra] = useState<string[]>([])
   const [msg, setMsg] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [maqs, setMaqs] = useState<{ id: string; nombre: string }[]>([])
+  const [usadas, setUsadas] = useState<string[]>([])
+  useEffect(() => { supabase.from('maquinas').select('id,nombre').neq('estado', 'baja').order('nombre').then(r => setMaqs(r.data || [])) }, [])
   const lineas = [...Object.keys(teorico), ...extra.filter(x => !(x in teorico))]
 
   async function guardar(e: FormEvent<HTMLFormElement>) {
@@ -187,6 +190,7 @@ function FormRegistro({ dia, orden, prods, vers, mats, formulas, listo }: {
     if (r.error) { setOcupado(false); setMsg(errorTexto(r.error)); return }
     const cons = lineas.map(m => ({ registro_id: r.data.id, material_id: m, cantidad: real[m] !== undefined && real[m] !== '' ? Number(real[m]) : (teorico[m] || 0), teorico: m in teorico ? Math.round(teorico[m] * 1000) / 1000 : null }))
       .filter(c => c.cantidad > 0 || c.teorico)
+    if (usadas.length) await supabase.from('registro_maquinas').insert(usadas.map(maquina_id => ({ registro_id: r.data.id, maquina_id })))
     if (cons.length) {
       const c = await supabase.from('produccion_consumos').insert(cons)
       if (c.error) { await supabase.from('produccion_registros').delete().eq('id', r.data.id); setOcupado(false); setMsg(errorTexto(c.error)); return }
@@ -210,6 +214,8 @@ function FormRegistro({ dia, orden, prods, vers, mats, formulas, listo }: {
         <Campo label="Quiénes trabajaron"><input name="personal" /></Campo>
         <Campo label="Observaciones"><input name="observaciones" /></Campo>
       </div>
+      {maqs.length > 0 && <div className="fila" style={{ margin: '6px 0 10px' }}><b>Máquinas usadas:</b>
+        {maqs.map(m => <label key={m.id} className="fila"><input type="checkbox" checked={usadas.includes(m.id)} onChange={e => setUsadas(e.target.checked ? [...usadas, m.id] : usadas.filter(x => x !== m.id))} /> {m.nombre}</label>)}</div>}
       {pid && <div className="sub"><h3>Materiales usados</h3>
         {lineas.length ? <table className="tabla lineas-ped"><thead><tr><th>Material</th><th className="n">Según receta</th><th className="n">Real</th></tr></thead><tbody>
           {lineas.map(m => { const mm = mats.find(x => x.id === m); return <tr key={m}><td>{mm?.nombre || '—'}</td>

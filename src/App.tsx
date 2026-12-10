@@ -33,6 +33,11 @@ import Tesoreria, { MovimientosFin } from './pages/Tesoreria'
 import Cobrar, { Cheques } from './pages/Cobrar'
 import Pagar, { Fondos } from './pages/Pagar'
 import RolesPago, { Obligaciones, Propietaria } from './pages/RolesPago'
+import Calendario from './pages/Calendario'
+import Maquinaria, { Estabilidad } from './pages/Maquinaria'
+import { FlujoEfectivo, Presupuestos, Rentabilidad } from './pages/Finanzas6'
+import { Acciones, Controles, Documentos, Trazabilidad } from './pages/Calidad'
+import InformesMensuales, { Exportaciones, Historico, Indicadores } from './pages/Reportes'
 
 export default function App() {
   const { cargando, session, perfil, puede, salir } = useAuth()
@@ -55,7 +60,7 @@ export default function App() {
   )
 
   const item = MENU.flatMap(g => g.items).find(i => i.ruta === loc.pathname)
-  const sinPermiso = item && !puede(item.modulo)
+  const sinPermiso = item && item.modulo !== 'dashboard' && !puede(item.modulo)
 
   return (
     <Layout>
@@ -93,6 +98,20 @@ export default function App() {
           <Route path="/personal/roles" element={<RolesPago />} />
           <Route path="/personal/propietaria" element={<Propietaria />} />
           <Route path="/personal/obligaciones" element={<Obligaciones />} />
+          <Route path="/calendario" element={<Calendario />} />
+          <Route path="/produccion/estabilidad" element={<Estabilidad />} />
+          <Route path="/produccion/maquinaria" element={<Maquinaria />} />
+          <Route path="/finanzas/presupuestos" element={<Presupuestos />} />
+          <Route path="/finanzas/rentabilidad" element={<Rentabilidad />} />
+          <Route path="/finanzas/flujo" element={<FlujoEfectivo />} />
+          <Route path="/calidad/trazabilidad" element={<Trazabilidad />} />
+          <Route path="/calidad/controles" element={<Controles />} />
+          <Route path="/calidad/documentos" element={<Documentos />} />
+          <Route path="/calidad/acciones" element={<Acciones />} />
+          <Route path="/reportes/mensuales" element={<InformesMensuales />} />
+          <Route path="/reportes/indicadores" element={<Indicadores />} />
+          <Route path="/reportes/historico" element={<Historico />} />
+          <Route path="/reportes/exportar" element={<Exportaciones />} />
           <Route path="/config/usuarios" element={<Usuarios />} />
           <Route path="/config/parametros" element={<Parametros />} />
           <Route path="/config/auditoria" element={<Auditoria />} />

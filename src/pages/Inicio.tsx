@@ -15,6 +15,7 @@ export default function Inicio() {
   const [f2, setF2] = useState({ pedidos: 0, faltantes: 0, entregas: [] as Entrega[], fabricar: 0, porVencer: 0, criticos: 0 })
   const [f3, setF3] = useState({ porAprobar: 0, hoyParadas: 0, ocPorRecibir: 0, ocAtrasadas: 0 })
   const [f5, setF5] = useState<{ ventas: number; cobrado: number; disponible: number; libre: number; porCobrar: number; vencido: number; porPagar: number; aprobar: number; cheques: number } | null>(null)
+  const [f6, setF6] = useState({ docs: 0, mant: 0, acciones: 0, bloqueados: 0 })
   const H = hoy()
 
   useEffect(() => {
@@ -53,6 +54,12 @@ export default function Inicio() {
       setF3({ porAprobar: ('count' in a ? a.count : 0) || 0, hoyParadas: (('data' in b ? b.data : []) as { paradas: number }[] || []).reduce((s, o) => s + Number(o.paradas), 0),
         ocPorRecibir: oc.length, ocAtrasadas: oc.filter(o => o.fecha_esperada && o.fecha_esperada < H).length })
     })
+    Promise.all([
+      puede('calidad') ? supabase.from('documentos_sanitarios').select('id', { count: 'exact', head: true }).eq('activo', true).lte('vencimiento', sumarDias(H, 60)) : Promise.resolve({ count: 0 }),
+      puede('maquinaria') ? supabase.from('mantenimientos').select('id', { count: 'exact', head: true }).eq('estado', 'programado').lte('fecha_programada', sumarDias(H, 7)) : Promise.resolve({ count: 0 }),
+      puede('calidad') ? supabase.from('acciones_correctivas').select('id', { count: 'exact', head: true }).neq('estado', 'cerrada') : Promise.resolve({ count: 0 }),
+      puede('calidad') || puede('inventario') ? supabase.from('producto_lotes').select('id', { count: 'exact', head: true }).neq('estado', 'disponible').gt('saldo', 0) : Promise.resolve({ count: 0 })
+    ]).then(([d, m, a, b]) => setF6({ docs: d.count || 0, mant: m.count || 0, acciones: a.count || 0, bloqueados: b.count || 0 }))
     if (puede('finanzas')) {
       const mes = H.slice(0, 8) + '01'
       Promise.all([
@@ -97,6 +104,10 @@ export default function Inicio() {
         {(puede('produccion') || puede('inventario')) && <Link to="/produccion/registro" className="kpi"><b>{f3.hoyParadas}</b><span>paradas programadas hoy</span></Link>}
         {(puede('produccion') || puede('inventario')) && <Link to="/produccion/registro" className={`kpi ${f3.porAprobar ? 'alerta' : ''}`}><b>{f3.porAprobar}</b><span>registros de producción por aprobar</span></Link>}
         {puede('compras') && <Link to="/compras/recepcion" className={`kpi ${f3.ocAtrasadas ? 'alerta' : ''}`}><b>{f3.ocPorRecibir}</b><span>compras por recibir{f3.ocAtrasadas ? ` (${f3.ocAtrasadas} atrasadas)` : ''}</span></Link>}
+        {puede('calidad') && <Link to="/calidad/documentos" className={`kpi ${f6.docs ? 'alerta' : ''}`}><b>{f6.docs}</b><span>documentos sanitarios por renovar (60 días)</span></Link>}
+        {puede('maquinaria') && <Link to="/produccion/maquinaria" className={`kpi ${f6.mant ? 'alerta' : ''}`}><b>{f6.mant}</b><span>mantenimientos en los próximos 7 días</span></Link>}
+        {puede('calidad') && <Link to="/calidad/acciones" className={`kpi ${f6.acciones ? 'alerta' : ''}`}><b>{f6.acciones}</b><span>acciones correctivas abiertas</span></Link>}
+        {(puede('calidad') || puede('inventario')) && f6.bloqueados > 0 && <Link to="/calidad/trazabilidad" className="kpi alerta"><b>{f6.bloqueados}</b><span>lotes bloqueados con saldo</span></Link>}
         {esAdmin && <Link to="/config/usuarios" className={`kpi ${n.pendientesUsuarios ? 'alerta' : ''}`}><b>{n.pendientesUsuarios}</b><span>usuarios por aprobar</span></Link>}
       </div>
       {n.prueba > 0 && <p className="nota">Hay {n.prueba} productos marcados como PRUEBA.</p>}
@@ -108,7 +119,7 @@ export default function Inicio() {
       </ul></section>}
       <section className="tarjeta texto">
         <h2>Lo que viene</h2>
-        <p>Utilidad, presupuestos, rentabilidad por producto y reportes en PDF llegan en la Fase 6; alertas y el asistente en la Fase 7.</p>
+        <p>En la Fase 7 llegan el centro de alertas y el asistente inteligente, más pruebas completas y optimización.</p>
       </section>
     </>
   )

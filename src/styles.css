@@ -230,3 +230,27 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .consejos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
 .consejo header { margin-bottom: 4px; }
 .subir { display: inline-flex; align-items: center; cursor: pointer; }
+
+/* Calendario operativo */
+.cal-leyenda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.cal-leyenda button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--linea); background: #fff; color: var(--tinta); cursor: pointer; font-size: 14px; }
+.cal-leyenda button.apagado { opacity: .4; text-decoration: line-through; }
+.cal-leyenda i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.cal-alerta { color: var(--alerta); font-weight: 700; margin: 10px 0 0; }
+.cal-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-cab { text-align: center; font-weight: 700; color: var(--suave); font-size: 13px; padding: 4px; }
+.cal-dia { background: #fff; border: 1px solid var(--linea); border-radius: 8px; min-height: 104px; padding: 4px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.cal-dia.fuera { opacity: .45; }
+.cal-dia.hoy { border: 2px solid var(--cafe); }
+.cal-num { font-weight: 800; font-size: 13px; color: var(--cafe); }
+.cal-ev { display: block; font-size: 12px; line-height: 1.25; padding: 2px 5px; border-left: 4px solid; border-radius: 4px; background: var(--crema-2); color: var(--tinta); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev.alerta { background: #FBE3DE; color: var(--alerta); }
+.cal-ev small { color: var(--suave); }
+.cal-col .cal-ev { white-space: normal; font-size: 13px; margin-top: 4px; }
+.cal-mas { font-size: 11px; color: var(--suave); }
+.cal-semana { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.cal-col.hoy { border: 2px solid var(--cafe); }
+.suave { color: var(--suave); }
+.grafico { width: 100%; overflow-x: auto; margin: 8px 0; }
+.grafico svg { max-width: 100%; height: auto; }
+@media (max-width: 700px) { .cal-dia { min-height: 64px; } .cal-ev { font-size: 0; padding: 0; height: 6px; } }

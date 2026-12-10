@@ -24,7 +24,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </header>
       <nav className={`lateral ${abierto ? 'abierto' : ''}`} aria-label="Menú principal">
         {MENU.map(g => {
-          const items = g.items.filter(i => puede(i.modulo))
+          const items = g.items.filter(i => i.modulo === 'dashboard' || puede(i.modulo))
           if (!items.length) return null
           const exp = !!expandidos[g.titulo]
           return (
