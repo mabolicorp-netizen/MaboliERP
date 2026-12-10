@@ -33,6 +33,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .barra { position: sticky; top: 0; z-index: 20; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--cafe); color: var(--crema); }
 .marca { display: flex; align-items: center; gap: 8px; font-size: 20px; }
 .marca img { width: 32px; height: 32px; }
+.barra .marca img { background: var(--crema); border-radius: 50%; padding: 2px; }
 .marca span { font-size: 13px; padding: 1px 6px; border-radius: 6px; background: var(--durazno); color: var(--cafe); font-weight: 800; }
 .marca.grande { font-size: 26px; color: var(--cafe); margin-bottom: 14px; }
 .usuario { margin-left: auto; display: flex; align-items: center; gap: 10px; }
