@@ -18,7 +18,7 @@ export default function Login() {
         if (error) throw error
       } else if (modo === 'crear') {
         if (clave.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.')
-        const { error } = await supabase.auth.signUp({ email, password: clave, options: { data: { nombre: String(f.get('nombre')).trim() } } })
+        const { error } = await supabase.auth.signUp({ email, password: clave, options: { emailRedirectTo: location.origin, data: { nombre: String(f.get('nombre')).trim() } } })
         if (error) throw error
         setMsg({ t: 'ok', m: 'Cuenta creada. Revisa tu correo para confirmarla; luego la administradora te asigna un rol.' })
       } else {
