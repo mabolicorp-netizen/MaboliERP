@@ -1,3 +1,6 @@
+// Fases ya construidas: sus módulos no llevan la etiqueta F2…F7
+export const FASE_LISTA = 2
+
 export type Item = { titulo: string; ruta: string; modulo: string; fase: number }
 export type Grupo = { titulo: string; items: Item[] }
 

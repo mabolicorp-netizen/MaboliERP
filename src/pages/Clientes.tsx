@@ -3,7 +3,7 @@ import { supabase, errorTexto, fecha, hoy } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Aviso, Campo, Modal, Vacio, num, txt } from '../components/ui'
 
-type Cadena = { id: string; nombre: string; tipo: string; ruc: string | null; plazo_pago_dias: number; condiciones: string | null; politica_devolucion: string | null; activo: boolean; es_prueba: boolean }
+type Cadena = { id: string; nombre: string; tipo: string; ruc: string | null; plazo_pago_dias: number; condiciones: string | null; politica_devolucion: string | null; activo: boolean; es_prueba: boolean; vida_util_minima_dias: number }
 type Sucursal = {
   id: string; cadena_id: string; cadena_nombre: string; nombre: string; ciudad: string | null; direccion: string | null; zona: string | null
   latitud: number | null; longitud: number | null; contacto_nombre: string | null; contacto_telefono: string | null; contacto_email: string | null
@@ -93,7 +93,7 @@ function FormCadena({ c, editar, listo }: { c: Cadena | null; editar: boolean; l
   async function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const d = new FormData(e.currentTarget)
-    const fila = { nombre: String(d.get('nombre')).trim(), tipo: d.get('tipo'), ruc: txt(d.get('ruc')), plazo_pago_dias: num(d.get('plazo_pago_dias')) ?? 30,
+    const fila = { nombre: String(d.get('nombre')).trim(), tipo: d.get('tipo'), ruc: txt(d.get('ruc')), plazo_pago_dias: num(d.get('plazo_pago_dias')) ?? 30, vida_util_minima_dias: num(d.get('vida_util_minima_dias')) ?? 0,
       condiciones: txt(d.get('condiciones')), politica_devolucion: txt(d.get('politica_devolucion')), activo: d.get('activo') === 'on', es_prueba: d.get('es_prueba') === 'on' }
     const { error } = c ? await supabase.from('cadenas').update(fila).eq('id', c.id) : await supabase.from('cadenas').insert(fila)
     if (error) setMsg(errorTexto(error)); else listo()
@@ -104,6 +104,7 @@ function FormCadena({ c, editar, listo }: { c: Cadena | null; editar: boolean; l
       <Campo label="Tipo"><select name="tipo" defaultValue={c?.tipo || 'cadena'}>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Campo>
       <Campo label="RUC"><input name="ruc" inputMode="numeric" defaultValue={c?.ruc || ''} /></Campo>
       <Campo label="Plazo de pago (días)"><input name="plazo_pago_dias" type="number" min="0" defaultValue={c?.plazo_pago_dias ?? 30} /></Campo>
+      <Campo label="Vida útil mínima al entregar (días)" ayuda="Al despachar no se usan lotes que venzan antes de esto."><input name="vida_util_minima_dias" type="number" min="0" defaultValue={c?.vida_util_minima_dias ?? 0} /></Campo>
       <Campo label="Condiciones comerciales"><textarea name="condiciones" rows={3} defaultValue={c?.condiciones || ''} /></Campo>
       <Campo label="Política de devoluciones"><textarea name="politica_devolucion" rows={3} defaultValue={c?.politica_devolucion || ''} /></Campo>
       <label className="check"><input type="checkbox" name="activo" defaultChecked={c ? c.activo : true} /> Activo</label>

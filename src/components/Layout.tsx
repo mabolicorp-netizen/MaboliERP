@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { MENU } from '../lib/menu'
+import { FASE_LISTA, MENU } from '../lib/menu'
 import { useAuth } from '../lib/auth'
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -35,7 +35,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               </button>
               {exp && items.map(i => (
                 <NavLink key={i.ruta} to={i.ruta} end={i.ruta === '/'} className="enlace">
-                  {i.titulo}{i.fase > 1 && <em className="fase">F{i.fase}</em>}
+                  {i.titulo}{i.fase > FASE_LISTA && <em className="fase">F{i.fase}</em>}
                 </NavLink>
               ))}
             </div>

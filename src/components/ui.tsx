@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 export function Modal({ titulo, abierto, cerrar, children, ancho = 640 }:
   { titulo: string; abierto: boolean; cerrar: () => void; children: ReactNode; ancho?: number }) {
@@ -38,3 +38,29 @@ export function Aviso({ tipo = 'info', children }: { tipo?: 'info' | 'error' | '
 /** Convierte "" en null y números de texto en number para guardar en la base */
 export const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? null : Number(v))
 export const txt = (v: FormDataEntryValue | null) => (v === null || String(v).trim() === '' ? null : String(v).trim())
+
+/** Miniatura del producto: foto real o inicial con el color del sabor */
+export function Mini({ url, color, nombre, tam = 40 }: { url?: string; color?: string; nombre: string; tam?: number }) {
+  return (
+    <span className="mini" style={{ width: tam, height: tam, background: color || 'var(--crema-2)' }}>
+      {url ? <img src={url} alt="" /> : <b>{nombre.slice(0, 1)}</b>}
+    </span>
+  )
+}
+
+/** Botón que pide una segunda confirmación en el mismo lugar (sin ventanas del navegador) */
+export function Confirmar({ texto, pregunta, accion, clase = 'btn-claro', deshabilitado }:
+  { texto: string; pregunta: string; accion: () => void; clase?: string; deshabilitado?: boolean }) {
+  const [pidiendo, setPidiendo] = useState(false)
+  if (!pidiendo) return <button type="button" className={clase} disabled={deshabilitado} onClick={() => setPidiendo(true)}>{texto}</button>
+  return (
+    <span className="confirmar">
+      <span>{pregunta}</span>
+      <button type="button" className="btn" onClick={() => { setPidiendo(false); accion() }}>Sí</button>
+      <button type="button" className="btn-claro" onClick={() => setPidiendo(false)}>No</button>
+    </span>
+  )
+}
+
+export const cant = (n?: number | null, dec = 3) =>
+  n == null ? '—' : new Intl.NumberFormat('es-EC', { maximumFractionDigits: dec }).format(Number(n))

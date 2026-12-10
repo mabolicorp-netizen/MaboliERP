@@ -13,6 +13,12 @@ import Parametros from './pages/Parametros'
 import Auditoria from './pages/Auditoria'
 import Respaldos from './pages/Respaldos'
 import Pendiente from './pages/Pendiente'
+import Pedidos from './pages/Pedidos'
+import Terminados from './pages/Terminados'
+import Materiales from './pages/Materiales'
+import Movimientos from './pages/Movimientos'
+import Recetas from './pages/Recetas'
+import Costos from './pages/Costos'
 
 export default function App() {
   const { cargando, session, perfil, puede, salir } = useAuth()
@@ -45,6 +51,13 @@ export default function App() {
           <Route path="/catalogo" element={<Catalogo />} />
           <Route path="/catalogo/clasificacion" element={<Clasificacion />} />
           <Route path="/clientes" element={<Clientes />} />
+          <Route path="/pedidos" element={<Pedidos />} />
+          <Route path="/inventario/terminados" element={<Terminados />} />
+          <Route path="/inventario/materias" element={<Materiales key="m" grupo="materias" />} />
+          <Route path="/inventario/empaques" element={<Materiales key="e" grupo="empaques" />} />
+          <Route path="/inventario/lotes" element={<Movimientos />} />
+          <Route path="/produccion/recetas" element={<Recetas />} />
+          <Route path="/produccion/costos" element={<Costos />} />
           <Route path="/config/usuarios" element={<Usuarios />} />
           <Route path="/config/parametros" element={<Parametros />} />
           <Route path="/config/auditoria" element={<Auditoria />} />

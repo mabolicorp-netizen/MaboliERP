@@ -26,8 +26,30 @@
 - Fotos y observaciones por sucursal.
 - Cargar feriados 2027 (decreto oficial) y los datos reales de productos y sucursales.
 
+## Fase 2 — pedidos, inventarios de planta, materias primas, empaques y recetas
+
+### Hecho
+- Base de datos (`0003_fase2.sql`, requiere `0002_permisos_api.sql`).
+- Materias primas, empaques, insumos y limpieza: unidad de consumo y de compra con conversión, mínimos y máximos,
+  proveedor, ubicación, tiempo de reposición; entradas por lote con vencimiento, salidas FEFO (consumo, merma, baja,
+  devolución), conteo físico como ajuste; costo promedio ponderado automático; historial que no se borra.
+- Productos terminados por lote: físico apto, reservado por pedidos, disponible, por vencer, no comercializable,
+  a fabricar (faltante de pedidos + stock mínimo o de seguridad); bloquear / liberar lotes; ingresos y ajustes.
+- Recetas con versiones (borrador → vigente → histórica; lo aprobado no se edita), ingredientes por parada,
+  masa, merma, temperatura, tiempo, procedimiento, mano de obra, energía e indirectos; empaques por unidad;
+  calculadora de paradas e ingredientes contra el stock.
+- Costos: costo por parada, por kg y unitario desde la receta vigente; botón para pasarlo al catálogo.
+- Pedidos manuales con precio y código por cliente, IVA configurable, revisión de stock en vivo, reserva de inventario,
+  faltante asignado por fecha de entrega, estados y despacho FEFO todo-o-nada respetando la vida útil mínima del cliente.
+- Importación de órdenes PDF (en el navegador): número, fechas, sucursal, códigos, cantidades y precios; vista previa
+  editable, líneas no reconocidas asignables (y se recuerdan), detección de archivo o número duplicado.
+- Dashboard: pedidos por despachar, sin stock, por fabricar, por vencer, materiales bajo mínimo, próximas entregas.
+
+### Pendiente dentro de la Fase 2
+- Ajustar el lector de PDF con una orden real de Conorque.
+- Entregas parciales (llegan con Distribución, Fase 4) y reservas de materiales (Fase 3).
+
 ## Fases siguientes
-2. Pedidos (manuales e importación PDF de Conorque), productos terminados por lote, materias primas, empaques, recetas y costos.
 3. Planificación inteligente, registro de producción, portal del personal, marcaciones, compras.
 4. Visitas móviles sin conexión, percha, sugeridos, distribución, devoluciones.
 5. Finanzas, cheques, cobros, pagos, distribución de fondos, remuneración de la propietaria, nómina.
