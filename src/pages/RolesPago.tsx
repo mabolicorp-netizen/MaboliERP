@@ -36,7 +36,7 @@ export function calcularRol(base: { sueldoMensual: number; horasRef: number; hor
   const d14 = par.artesanal ? 0 : r2(par.sbu / 12 * Math.min(1, base.horasRef / par.jornada))
   // Fondos de reserva: desde el segundo año de trabajo
   const unAnio = base.fechaIngreso ? sumarDias(base.fechaIngreso, 365) <= finMes(base.mes) : false
-  const fr = unAnio ? r2(gravable * 0.0833) : 0
+  const fr = unAnio && !par.artesanal ? r2(gravable * 0.0833) : 0
   const aportePersonal = r2(gravable * par.personal / 100)
   const aportePatronal = r2(gravable * par.patronal / 100)
   const enRol = { d13: par.decMens ? d13 : 0, d14: par.decMens ? d14 : 0, fr: par.frMens ? fr : 0 }
@@ -151,7 +151,7 @@ export default function RolesPago() {
         </div>
       </div>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
-      {par && <p className="nota">Parámetros: SBU {dinero(par.sbu)} · aporte personal {par.personal} % · patronal {par.patronal} % · décimos {par.artesanal ? 'no se calculan (régimen artesanal)' : par.decMens ? 'mensualizados' : 'acumulados'}. Se cambian en Configuración → Parámetros. Verifícalos con tu contador.</p>}
+      {par && <p className="nota">Parámetros: SBU {dinero(par.sbu)} · aporte personal {par.personal} % · patronal {par.patronal} % · décimos y fondos de reserva {par.artesanal ? 'no se calculan (artesano calificado: operarios y aprendices)' : par.decMens ? 'mensualizados' : 'acumulados'}. Se cambian en Configuración → Parámetros. Verifícalos con tu contador.</p>}
       <div className="kpis">
         <div className="kpi"><b style={{ fontSize: 24 }}>{dinero(tot.liq)}</b><span>líquido a pagar</span></div>
         <div className="kpi"><b style={{ fontSize: 24 }}>{dinero(tot.iess)}</b><span>IESS del mes (personal + patronal)</span></div>

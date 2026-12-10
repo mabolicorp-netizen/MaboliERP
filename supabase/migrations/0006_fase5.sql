@@ -15,7 +15,7 @@ insert into public.parametros (clave, valor, descripcion) values
   ('aporte_patronal_pct',       '11.15', 'Aporte patronal al IESS (%) — verificar régimen (general o artesanal)'),
   ('decimos_mensualizados',     'true',  'true = décimos se pagan cada mes en el rol; false = se acumulan'),
   ('fondos_reserva_mensualizado','true', 'true = fondos de reserva se pagan en el rol (desde el 2.º año)'),
-  ('regimen_artesanal',         'false', 'true = Maboli tiene calificación artesanal vigente: no se calculan décimos de operarios (verificar con el contador)'),
+  ('regimen_artesanal',         'false', 'true = Maboli tiene calificación artesanal vigente: no se calculan décimos ni fondos de reserva de operarios y aprendices (verificar con el contador)'),
   ('horas_jornada_completa',    '240',   'Horas al mes de una jornada completa (para proporcionales)'),
   ('remuneracion_propietaria',  '0',     'Remuneración mensual objetivo de la propietaria (USD)'),
   ('dia_pago_propietaria',      '30',    'Día del mes en que se paga la remuneración de la propietaria'),
