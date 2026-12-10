@@ -25,7 +25,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const cargarPerfil = useCallback(async (s: Session | null) => {
     if (!s) { setPerfil(null); setPermisos({}); setCargando(false); return }
-    const { data: p } = await supabase.from('perfiles').select('id,nombre,email,rol,activo').eq('id', s.user.id).maybeSingle()
+    const { data: p, error } = await supabase.from('perfiles').select('id,nombre,email,rol,activo').eq('id', s.user.id).maybeSingle()
+    const CL = `maboli-perfil-${s.user.id}`
+    if (error && !navigator.onLine || (error && /fetch|network/i.test(error.message))) {
+      // Sin internet: se usa el perfil y los permisos guardados en la última conexión
+      const g = JSON.parse(localStorage.getItem(CL) || 'null') as { perfil: Perfil; permisos: Permisos } | null
+      if (g) { setPerfil(g.perfil); setPermisos(g.permisos); setCargando(false); return }
+    }
     setPerfil(p as Perfil | null)
     const map: Permisos = {}
     if (p) {
@@ -37,6 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       for (const r of up || []) map[r.modulo] = { leer: r.leer, escribir: r.escribir }
     }
     setPermisos(map)
+    if (p) localStorage.setItem(CL, JSON.stringify({ perfil: p, permisos: map }))
+    else localStorage.removeItem(CL)
     setCargando(false)
   }, [])
 
@@ -56,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthCtx.Provider value={{
       cargando, session, perfil, esAdmin, puede,
       recargar: () => cargarPerfil(session),
-      salir: async () => { await supabase.auth.signOut() }
+      salir: async () => { await supabase.auth.signOut(); try { await caches.delete('maboli-datos') } catch { /* sin caché */ } }
     }}>
       {children}
     </AuthCtx.Provider>

@@ -25,8 +25,14 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        // Los datos de Supabase nunca se guardan en caché: sólo la aplicación.
-        runtimeCaching: []
+        // Para trabajar sin internet se guarda una copia SÓLO de datos operativos (producción, personal, visitas).
+        // Nada de finanzas, precios, facturas ni cheques se guarda en el equipo.
+        runtimeCaching: [{
+          urlPattern: ({ url, request }) => request.method === 'GET' && url.hostname.endsWith('.supabase.co') &&
+            /^\/rest\/v1\/(productos|sabores|categorias|recetas|receta_versiones|receta_ingredientes|producto_empaques|materiales|produccion_ordenes|produccion_registros|registro_maquinas|maquinas|trabajadores|horarios|marcaciones|v_jornadas|v_sucursales|sucursales|cadenas|visitas|visita_items|visita_fotos|percha_capacidad|parametros|feriados|perfiles|rol_permisos|usuario_permisos)$/.test(url.pathname),
+          handler: 'NetworkFirst',
+          options: { cacheName: 'maboli-datos', networkTimeoutSeconds: 6, expiration: { maxEntries: 400, maxAgeSeconds: 7 * 24 * 3600 }, cacheableResponse: { statuses: [200] } }
+        }]
       }
     })
   ]

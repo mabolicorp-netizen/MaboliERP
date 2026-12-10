@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ejecutar, type Paso } from '../lib/offline'
 import { supabase, errorTexto, fecha, hoy } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Aviso, Campo, Confirmar, Modal, Vacio, cant, num, txt } from '../components/ui'
@@ -182,18 +183,21 @@ function FormRegistro({ dia, orden, prods, vers, mats, formulas, listo }: {
     if (!pid) { setMsg('Elige el producto.'); return }
     const d = new FormData(e.currentTarget)
     setOcupado(true); setMsg('')
-    const r = await supabase.from('produccion_registros').insert({
-      orden_id: orden?.id || null, fecha: dia, producto_id: pid, lote: txt(d.get('lote')), unidades: Number(unid) || 0, kg: num(d.get('kg')),
-      paradas, merma_unidades: num(d.get('merma')) ?? 0, hora_inicio: txt(d.get('hora_inicio')), hora_fin: txt(d.get('hora_fin')),
-      personal: txt(d.get('personal')), observaciones: txt(d.get('observaciones'))
-    }).select('id').single()
-    if (r.error) { setOcupado(false); setMsg(errorTexto(r.error)); return }
-    const cons = lineas.map(m => ({ registro_id: r.data.id, material_id: m, cantidad: real[m] !== undefined && real[m] !== '' ? Number(real[m]) : (teorico[m] || 0), teorico: m in teorico ? Math.round(teorico[m] * 1000) / 1000 : null }))
+    const rid = crypto.randomUUID()
+    const cons = lineas.map(m => ({ registro_id: rid, material_id: m, cantidad: real[m] !== undefined && real[m] !== '' ? Number(real[m]) : (teorico[m] || 0), teorico: m in teorico ? Math.round(teorico[m] * 1000) / 1000 : null }))
       .filter(c => c.cantidad > 0 || c.teorico)
-    if (usadas.length) await supabase.from('registro_maquinas').insert(usadas.map(maquina_id => ({ registro_id: r.data.id, maquina_id })))
-    if (cons.length) {
-      const c = await supabase.from('produccion_consumos').insert(cons)
-      if (c.error) { await supabase.from('produccion_registros').delete().eq('id', r.data.id); setOcupado(false); setMsg(errorTexto(c.error)); return }
+    const pasos: Paso[] = [{ t: 'upsert', tabla: 'produccion_registros', filas: [{
+      id: rid, orden_id: orden?.id || null, fecha: dia, producto_id: pid, lote: txt(d.get('lote')), unidades: Number(unid) || 0, kg: num(d.get('kg')),
+      paradas, merma_unidades: num(d.get('merma')) ?? 0, hora_inicio: txt(d.get('hora_inicio')), hora_fin: txt(d.get('hora_fin')),
+      personal: txt(d.get('personal')), observaciones: txt(d.get('observaciones')) }] }]
+    if (usadas.length) pasos.push({ t: 'upsert', tabla: 'registro_maquinas', filas: usadas.map(maquina_id => ({ registro_id: rid, maquina_id })), conflicto: 'registro_id,maquina_id' })
+    if (cons.length) pasos.push({ t: 'upsert', tabla: 'produccion_consumos', filas: cons, conflicto: 'registro_id,material_id' })
+    try {
+      const r = await ejecutar(`Producción ${p?.nombre_comercial || ''} ${dia}`, pasos)
+      if (r === 'en_cola') { setOcupado(false); setMsg('Sin internet: el registro quedó guardado en este celular y se enviará solo al volver la señal.'); setTimeout(listo, 2500); return }
+    } catch (e) {
+      await supabase.from('produccion_registros').delete().eq('id', rid).eq('estado', 'pendiente')
+      setOcupado(false); setMsg(errorTexto(e)); return
     }
     setOcupado(false); listo()
   }

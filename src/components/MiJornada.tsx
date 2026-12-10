@@ -3,6 +3,7 @@ import { supabase, errorTexto, hoy } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Aviso } from './ui'
 import { hora, horas } from '../lib/produccion'
+import { ejecutar } from '../lib/offline'
 
 type Marca = { id: number; tipo: string; momento: string }
 const NOMBRE: Record<string, string> = { entrada: 'Entrada', inicio_descanso: 'Inicio de descanso', fin_descanso: 'Fin de descanso', salida: 'Salida' }
@@ -18,9 +19,12 @@ export default function MiJornada() {
 
   const cargar = useCallback(async () => {
     if (!perfil) return
-    const { data: t } = await supabase.from('trabajadores').select('id,nombre,horas_mes_ref').eq('perfil_id', perfil.id).eq('activo', true).maybeSingle()
+    const CL = `maboli-trabajador-${perfil.id}`
+    const { data: t0, error } = await supabase.from('trabajadores').select('id,nombre,horas_mes_ref').eq('perfil_id', perfil.id).eq('activo', true).maybeSingle()
+    const t = error ? JSON.parse(localStorage.getItem(CL) || 'null') as typeof t0 : t0
+    if (!error) { if (t0) localStorage.setItem(CL, JSON.stringify(t0)); else localStorage.removeItem(CL) }
     setTrab(t || null)
-    if (!t) return
+    if (!t || error) return
     const H = hoy()
     const [m, j] = await Promise.all([
       supabase.from('marcaciones').select('id,tipo,momento').eq('trabajador_id', t.id).gte('momento', `${H}T00:00:00-05:00`).order('momento'),
@@ -37,10 +41,13 @@ export default function MiJornada() {
 
   async function marcar(tipo: string) {
     setOcupado(true); setMsg(null)
-    const { error } = await supabase.rpc('marcar', { p_tipo: tipo })
+    const momento = new Date().toISOString(), id = crypto.randomUUID()
+    try {
+      const r = await ejecutar(`${NOMBRE[tipo]} ${hora(momento)}`, [{ t: 'rpc', fn: 'marcar', args: { p_tipo: tipo, p_momento: momento, p_id: id } }])
+      if (r === 'en_cola') { setMarcas(m => [...m, { id: id as unknown as Marca['id'], tipo, momento } as Marca]); setMsg({ t: 'ok', m: `${NOMBRE[tipo]} guardada sin conexión (${hora(momento)}). Se enviará sola al volver el internet.` }) }
+      else { setMsg({ t: 'ok', m: `${NOMBRE[tipo]} registrada.` }); cargar() }
+    } catch (e) { setMsg({ t: 'error', m: errorTexto(e) }) }
     setOcupado(false)
-    if (error) setMsg({ t: 'error', m: errorTexto(error) })
-    else { setMsg({ t: 'ok', m: `${NOMBRE[tipo]} registrada.` }); cargar() }
   }
   const pct = Math.round(mes / 60 / Number(trab.horas_mes_ref) * 100)
   return (
@@ -53,7 +60,7 @@ export default function MiJornada() {
         {opciones.map(o => <button key={o} className={o === 'entrada' || o === 'fin_descanso' ? 'btn grande' : 'btn-claro grande'} disabled={ocupado} onClick={() => marcar(o)}>Marcar {NOMBRE[o].toLowerCase()}</button>)}
       </div>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
-      <p className="nota">Este mes llevas <b>{horas(mes)}</b> de {Number(trab.horas_mes_ref)} h ({pct} %). La hora la pone el sistema.</p>
+      <p className="nota">Este mes llevas <b>{horas(mes)}</b> de {Number(trab.horas_mes_ref)} h ({pct} %). La hora la pone el sistema (sin internet se guarda la hora del celular y se revisa).</p>
     </section>
   )
 }

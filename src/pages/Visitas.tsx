@@ -6,6 +6,20 @@ import { comprimir, useFotos } from '../lib/fotos'
 import { Aviso, Campo, Confirmar, Mini, Vacio, cant } from '../components/ui'
 import { sumarDias } from './Materiales'
 import { MOTIVOS_DEV } from './Devoluciones'
+import { ejecutar, esErrorRed } from '../lib/offline'
+
+/* Copia mínima para trabajar sin internet dentro del supermercado (sin precios ni datos financieros) */
+const CACHE_OFF = 'maboli-offline-visitas'
+type CacheOff = { sucs: Suc[]; prods: ProdV[]; sabores: Sabor[]; codificados: { producto_id: string; cadena_id: string; sucursal_id: string | null }[]; guardado: string }
+const leerCache = (): CacheOff | null => { try { return JSON.parse(localStorage.getItem(CACHE_OFF) || 'null') } catch { return null } }
+async function prepararSinConexion(sucs: Suc[]) {
+  const [p, sa, pc] = await Promise.all([
+    supabase.from('productos').select('id,nombre_comercial,codigo_interno,foto_path,sabor_id,unidades_caja').eq('estado', 'activo'),
+    supabase.from('sabores').select('id,color'), supabase.from('producto_cliente').select('producto_id,cadena_id,sucursal_id').eq('activo', true)])
+  if (p.error || pc.error) return
+  localStorage.setItem(CACHE_OFF, JSON.stringify({ sucs, prods: p.data, sabores: sa.data || [], codificados: pc.data, guardado: new Date().toISOString() }))
+}
+const visitaLocal = (id: string) => { try { return JSON.parse(localStorage.getItem(`maboli-visita-local-${id}`) || 'null') as Visita | null } catch { return null } }
 
 type Suc = { id: string; nombre: string; cadena_id: string; cadena_nombre: string; zona: string | null; frecuencia_visita_dias: number | null; ultimo_perchado: string | null; proximo_perchado: string | null; activo: boolean }
 type Visita = { id: string; sucursal_id: string; fecha: string; inicio: string; estado: string; observaciones: string | null; proxima_visita: string | null; pedido_id: string | null }
@@ -40,17 +54,23 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
       supabase.from('v_sucursales').select('id,nombre,cadena_id,cadena_nombre,zona,frecuencia_visita_dias,ultimo_perchado,proximo_perchado,activo').eq('activo', true).order('nombre'),
       supabase.from('visitas').select('*, visita_items(aprobado,sugerido)').neq('estado', 'anulada').order('inicio', { ascending: false }).limit(200)
     ]).then(([a, b]) => {
-      if (a.error || b.error) setMsg(errorTexto(a.error || b.error))
+      if (a.error || b.error) {
+        const c = leerCache()
+        if (c && esErrorRed(a.error || b.error)) { setSucs(c.sucs); setMsg(`Sin internet: trabajas con los datos guardados el ${new Date(c.guardado).toLocaleString('es-EC')}. Lo que registres se enviará solo.`); return }
+        setMsg(errorTexto(a.error || b.error))
+      }
       setSucs((a.data || []) as Suc[]); setVisitas((b.data || []) as typeof visitas)
+      if (!a.error) prepararSinConexion((a.data || []) as Suc[])
     })
   }, [])
   const abierta = (s: string) => visitas.find(v => v.sucursal_id === s && v.estado === 'en_curso')
   async function iniciar(s: Suc) {
     const ab = abierta(s.id); if (ab) return abrir(ab.id)
     const id = uuid()
-    const { error } = await supabase.from('visitas').insert({ id, sucursal_id: s.id })
-    if (error) return setMsg(errorTexto(error))
-    await supabase.rpc('visita_calcular', { p_visita: id })
+    try {
+      const r = await ejecutar(`Visita ${s.cadena_nombre} ${s.nombre}`, [{ t: 'upsert', tabla: 'visitas', filas: [{ id, sucursal_id: s.id }] }, { t: 'rpc', fn: 'visita_calcular', args: { p_visita: id } }])
+      if (r === 'en_cola') localStorage.setItem(`maboli-visita-local-${id}`, JSON.stringify({ id, sucursal_id: s.id, fecha: H, inicio: new Date().toISOString(), estado: 'en_curso', observaciones: null, proxima_visita: null, pedido_id: null }))
+    } catch (e) { return setMsg(errorTexto(e)) }
     abrir(id)
   }
   const orden = [...sucs].sort((a, b) => (a.proximo_perchado || '0000').localeCompare(b.proximo_perchado || '0000'))
@@ -115,8 +135,23 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
   const CLAVE = `maboli-visita-${id}`
 
   const cargar = useCallback(async () => {
-    const { data: vis, error } = await supabase.from('visitas').select('*').eq('id', id).single()
-    if (error) { setMsg({ t: 'error', m: errorTexto(error) }); return }
+    const { data: vis0, error } = await supabase.from('visitas').select('*').eq('id', id).maybeSingle()
+    const vLocal = visitaLocal(id), cache = leerCache()
+    if ((error && esErrorRed(error)) || (!vis0 && vLocal)) {
+      // Sin internet (o la visita aún no llega al servidor): se arma con la copia del celular
+      const vl = vLocal, c = cache
+      if (!vl || !c) { setMsg({ t: 'error', m: 'Sin internet y sin datos guardados de esta visita en el celular.' }); return }
+      const su = c.sucs.find(x => x.id === vl.sucursal_id) || null
+      setV(vl); setSuc(su); setProds(c.prods); setSabores(c.sabores)
+      const guard = JSON.parse(localStorage.getItem(CLAVE) || '{}') as Record<string, Partial<VItem>>
+      const cod = c.codificados.filter(x => su && x.cadena_id === su.cadena_id && (!x.sucursal_id || x.sucursal_id === su.id)).map(x => x.producto_id)
+      setItems([...new Set(cod)].map(pid => ({ producto_id: pid, percha: 0, bodega: 0, por_vencer: 0, vence_proximo: null, aprobado: null, nota: null, ...(guard[pid] || {}) }) as unknown as VItem))
+      setProxima(sumarDias(vl.fecha, su?.frecuencia_visita_dias || 7))
+      setMsg({ t: 'info', m: 'Sin internet: registra los conteos; se enviarán y el sugerido se calculará al volver la señal.' })
+      return
+    }
+    if (error || !vis0) { setMsg({ t: 'error', m: errorTexto(error || 'Visita no encontrada') }); return }
+    const vis = vis0
     setV(vis as Visita); setObs(vis.observaciones || '')
     const [s, it, p, sa, f, c] = await Promise.all([
       supabase.from('v_sucursales').select('*').eq('id', vis.sucursal_id).single(),
@@ -160,15 +195,13 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
     localStorage.setItem(CLAVE, JSON.stringify(guardado))
   }
 
-  async function guardar(): Promise<boolean> {
+  async function guardar(): Promise<boolean | 'en_cola'> {
     setOcupado(true); setMsg(null)
     const filas = items.map(i => ({ visita_id: id, producto_id: i.producto_id, percha: i.percha || 0, bodega: i.bodega || 0, por_vencer: i.por_vencer || 0, vence_proximo: i.vence_proximo || null, aprobado: i.aprobado ?? null, nota: i.nota }))
-    const r = await supabase.from('visita_items').upsert(filas)
-    if (r.error) {
-      setOcupado(false)
-      setMsg({ t: 'error', m: /conexi|fetch|network/i.test(errorTexto(r.error)) ? 'Sin conexión: los conteos quedaron guardados en este celular. Vuelve a pulsar cuando tengas internet.' : errorTexto(r.error) })
-      return false
-    }
+    try {
+      const q = await ejecutar(`Conteos de visita ${suc?.nombre || ''}`, [{ t: 'upsert', tabla: 'visita_items', filas, conflicto: 'visita_id,producto_id', ignorar: false }, { t: 'rpc', fn: 'visita_calcular', args: { p_visita: id } }])
+      if (q === 'en_cola') { setOcupado(false); setMsg({ t: 'info', m: 'Sin internet: los conteos quedaron guardados y se enviarán solos. El sugerido se calcula al volver la señal.' }); return 'en_cola' }
+    } catch (e) { setOcupado(false); setMsg({ t: 'error', m: errorTexto(e) }); return false }
     const c = await supabase.rpc('visita_calcular', { p_visita: id })
     setOcupado(false)
     if (c.error) { setMsg({ t: 'error', m: errorTexto(c.error) }); return false }
@@ -178,7 +211,13 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
     return true
   }
   async function finalizar() {
-    if (!(await guardar())) return
+    const g = await guardar()
+    if (!g) return
+    if (g === 'en_cola') {
+      await ejecutar(`Finalizar visita ${suc?.nombre || ''}`, [{ t: 'rpc', fn: 'visita_finalizar', args: { p_visita: id, p_proxima: proxima || null, p_observaciones: obs || null }, ignorarError: 'ya está finalizada' }]).catch(() => null)
+      localStorage.removeItem(`maboli-visita-local-${id}`)
+      setMsg({ t: 'ok', m: `Visita cerrada sin internet. Se enviará sola; próxima visita: ${fecha(proxima)}.` }); return
+    }
     setOcupado(true)
     const { error } = await supabase.rpc('visita_finalizar', { p_visita: id, p_proxima: proxima || null, p_observaciones: obs || null })
     setOcupado(false)
@@ -269,11 +308,12 @@ function FormDevVisita({ visita, sucursal, producto, listo }: { visita: Visita; 
     if (!(Number(f.cantidad) > 0)) return setMsg('Escribe la cantidad.')
     const { data: pc } = await supabase.from('producto_cliente').select('precio,sucursal_id').eq('producto_id', producto.id).eq('cadena_id', sucursal.cadena_id).eq('activo', true)
     const precio = (pc || []).find(x => x.sucursal_id === sucursal.id)?.precio ?? (pc || []).find(x => !x.sucursal_id)?.precio ?? 0
-    const { error } = await supabase.from('devoluciones').insert({
-      sucursal_id: sucursal.id, producto_id: producto.id, cantidad: Number(f.cantidad), motivo: f.motivo, lote: f.lote || null,
-      vencimiento: f.vencimiento || null, valor_unitario: precio, visita_id: visita.id, fecha: visita.fecha
-    })
-    if (error) setMsg(errorTexto(error)); else listo(`Devolución de ${f.cantidad} ${producto.nombre_comercial} registrada.`)
+    try {
+      const r = await ejecutar(`Devolución ${producto.nombre_comercial}`, [{ t: 'upsert', tabla: 'devoluciones', filas: [{ id: crypto.randomUUID(),
+        sucursal_id: sucursal.id, producto_id: producto.id, cantidad: Number(f.cantidad), motivo: f.motivo, lote: f.lote || null,
+        vencimiento: f.vencimiento || null, valor_unitario: precio, visita_id: visita.id, fecha: visita.fecha }] }])
+      listo(r === 'en_cola' ? `Devolución de ${f.cantidad} ${producto.nombre_comercial} guardada sin internet (el valor se revisa en Devoluciones).` : `Devolución de ${f.cantidad} ${producto.nombre_comercial} registrada.`)
+    } catch (e) { setMsg(errorTexto(e)) }
   }
   return <div className="dev-visita">
     <div className="grid2 compacto">

@@ -254,3 +254,23 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .grafico { width: 100%; overflow-x: auto; margin: 8px 0; }
 .grafico svg { max-width: 100%; height: auto; }
 @media (max-width: 700px) { .cal-dia { min-height: 64px; } .cal-ev { font-size: 0; padding: 0; height: 6px; } }
+
+/* Centro de alertas */
+button.kpi { text-align: left; cursor: pointer; font: inherit; }
+.alertas { list-style: none; padding: 0; margin: 0; }
+.alertas li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.alertas li:last-child { border-bottom: 0; }
+.alertas li p { margin: 2px 0 0; color: var(--suave); font-size: 14px; }
+.alertas li .estado { min-width: 86px; text-align: center; }
+.alertas a { color: var(--tinta); text-decoration: none; } .alertas a:hover { text-decoration: underline; }
+
+/* Asistente */
+.preguntas { display: flex; flex-wrap: wrap; gap: 8px; }
+.preguntas .btn-claro { min-height: 38px; font-size: 14px; text-align: left; }
+.respuesta .pregunta-usuario { display: inline-block; background: var(--cafe); color: #fff; padding: 6px 14px; border-radius: 16px 16px 4px 16px; margin: 0 0 8px; }
+.respuesta h2 { margin: 4px 0; }
+.respuesta .resumen { font-size: 17px; line-height: 1.45; }
+.respuesta details { margin-top: 10px; } .respuesta summary { cursor: pointer; color: var(--cafe); font-weight: 700; }
+.respuesta .aviso ul { margin: 4px 0 0; }
+.conexion { margin-left: auto; margin-right: 10px; border: 0; border-radius: 20px; padding: 6px 12px; background: #FFF1B8; color: #7A5200; font-weight: 700; cursor: pointer; font-size: 13px; }
+.conexion.error { background: #FBE3DE; color: var(--alerta); }

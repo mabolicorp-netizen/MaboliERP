@@ -1,5 +1,5 @@
 // Fases ya construidas: sus módulos no llevan la etiqueta F2…F7
-export const FASE_LISTA = 6
+export const FASE_LISTA = 7
 
 export type Item = { titulo: string; ruta: string; modulo: string; fase: number }
 export type Grupo = { titulo: string; items: Item[] }
@@ -10,7 +10,7 @@ export const MENU: Grupo[] = [
   { titulo: 'Inicio', items: [
     { titulo: 'Dashboard gerencial', ruta: '/', modulo: 'dashboard', fase: 1 },
     { titulo: 'Alertas', ruta: '/alertas', modulo: 'dashboard', fase: 7 },
-    { titulo: 'Asistente inteligente', ruta: '/asistente', modulo: 'asistente', fase: 7 },
+    { titulo: 'Asistente inteligente', ruta: '/asistente', modulo: 'dashboard', fase: 7 },
     { titulo: 'Calendario', ruta: '/calendario', modulo: 'dashboard', fase: 6 }
   ] },
   { titulo: 'Gestión comercial', items: [

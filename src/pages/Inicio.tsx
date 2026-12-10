@@ -4,6 +4,7 @@ import { supabase, fecha, hoy, dinero } from '../lib/supabase'
 import { suma } from '../lib/finanzas'
 import { sumarDias } from './Materiales'
 import { useAuth } from '../lib/auth'
+import { cargarAlertas, NIVEL_CLASE, NIVEL_TXT, type Alerta } from '../lib/alertas'
 
 type Entrega = { id: string; numero: string; cadena_nombre: string; sucursal_nombre: string | null; fecha_entrega: string; estado: string }
 type Perchado = { id: string; nombre: string; cadena_nombre: string; proximo_perchado: string }
@@ -16,6 +17,7 @@ export default function Inicio() {
   const [f3, setF3] = useState({ porAprobar: 0, hoyParadas: 0, ocPorRecibir: 0, ocAtrasadas: 0 })
   const [f5, setF5] = useState<{ ventas: number; cobrado: number; disponible: number; libre: number; porCobrar: number; vencido: number; porPagar: number; aprobar: number; cheques: number } | null>(null)
   const [f6, setF6] = useState({ docs: 0, mant: 0, acciones: 0, bloqueados: 0 })
+  const [alertas, setAlertas] = useState<Alerta[] | null>(null)
   const H = hoy()
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export default function Inicio() {
       setF3({ porAprobar: ('count' in a ? a.count : 0) || 0, hoyParadas: (('data' in b ? b.data : []) as { paradas: number }[] || []).reduce((s, o) => s + Number(o.paradas), 0),
         ocPorRecibir: oc.length, ocAtrasadas: oc.filter(o => o.fecha_esperada && o.fecha_esperada < H).length })
     })
+    cargarAlertas(puede, esAdmin).then(setAlertas)
     Promise.all([
       puede('calidad') ? supabase.from('documentos_sanitarios').select('id', { count: 'exact', head: true }).eq('activo', true).lte('vencimiento', sumarDias(H, 60)) : Promise.resolve({ count: 0 }),
       puede('maquinaria') ? supabase.from('mantenimientos').select('id', { count: 'exact', head: true }).eq('estado', 'programado').lte('fecha_programada', sumarDias(H, 7)) : Promise.resolve({ count: 0 }),
@@ -110,6 +113,9 @@ export default function Inicio() {
         {(puede('calidad') || puede('inventario')) && f6.bloqueados > 0 && <Link to="/calidad/trazabilidad" className="kpi alerta"><b>{f6.bloqueados}</b><span>lotes bloqueados con saldo</span></Link>}
         {esAdmin && <Link to="/config/usuarios" className={`kpi ${n.pendientesUsuarios ? 'alerta' : ''}`}><b>{n.pendientesUsuarios}</b><span>usuarios por aprobar</span></Link>}
       </div>
+      {alertas && alertas.length > 0 && <section className="tarjeta"><h2>Alertas y recomendaciones</h2>
+        <ul className="alertas">{alertas.slice(0, 6).map(a => <li key={a.id}><span className={`estado ${NIVEL_CLASE[a.nivel]}`}>{NIVEL_TXT[a.nivel]}</span><div><Link to={a.ruta}><b>{a.texto}</b></Link>{a.detalle && <p>{a.detalle}</p>}</div></li>)}</ul>
+        <Link to="/alertas">Ver las {alertas.length} alertas</Link></section>}
       {n.prueba > 0 && <p className="nota">Hay {n.prueba} productos marcados como PRUEBA.</p>}
       {f2.entregas.length > 0 && <section className="tarjeta"><h2>Próximas entregas</h2><ul className="lista">
         {f2.entregas.map(e => <li key={e.id}><span className={`nw ${e.fecha_entrega < H ? 'alerta' : ''}`}>{fecha(e.fecha_entrega)}</span><span><b>{e.numero}</b> · {e.cadena_nombre}{e.sucursal_nombre ? ` · ${e.sucursal_nombre}` : ''}</span></li>)}
@@ -118,8 +124,8 @@ export default function Inicio() {
         {perchados.map(p => <li key={p.id}><span className="nw">{fecha(p.proximo_perchado)}</span><span><b>{p.nombre}</b> · {p.cadena_nombre}</span></li>)}
       </ul></section>}
       <section className="tarjeta texto">
-        <h2>Lo que viene</h2>
-        <p>En la Fase 7 llegan el centro de alertas y el asistente inteligente, más pruebas completas y optimización.</p>
+        <h2>¿Tienes una pregunta?</h2>
+        <p>Pregúntale al <Link to="/asistente">asistente</Link>: qué producir esta semana, si están cubiertos los sueldos, cuánto puedes usar sin afectar la operación y más.</p>
       </section>
     </>
   )

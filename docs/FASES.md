@@ -92,3 +92,13 @@ Migración: `supabase/migrations/0007_fase6.sql` (correr en el editor SQL de Sup
 - **Calendario operativo** (`/calendario`): mes, semana y día con producción, horarios, entregas, perchados, cobros, pagos, sueldos, IESS, feriados, caducidades, mantenimientos y renovaciones.
 - **Reportes** (`/reportes/...`): 9 informes mensuales en PDF (logo, colores, gráficos, numeración de páginas) y Excel, comparación con el mes anterior, promedio histórico y presupuesto, recomendaciones con datos reales e información insuficiente señalada; cierres guardados como versiones históricas; indicadores con semáforo; comparaciones de hasta 24 meses; exportaciones a Excel.
 - Rol producción recibe acceso a maquinaria. Roles de pago aplican el régimen artesanal cuando `regimen_artesanal = true`.
+
+## Fase 7 — Alertas, asistente, trabajo sin internet, pruebas y optimización
+
+Migración: `supabase/migrations/0008_fase7.sql` (se puede correr más de una vez).
+
+- **Alertas** (`/alertas` y resumen en Inicio): materiales bajo mínimo o por vencer, producto por vencer o no comercializable, subidas de precio de compra, consumo y merma altos, pedidos atrasados o sin stock, perchados atrasados, notas de crédito pendientes, compras atrasadas, facturas y pagos vencidos, cheques devueltos o por depositar, riesgo de liquidez, fondos sobre el disponible, horas del personal al 75/90/100 %, roles e IESS, documentos sanitarios, acciones correctivas y mantenimientos. Los límites están en Parámetros (`alerta_precio_pct`, `alerta_consumo_pct`, `merma_alerta_pct`, etc.).
+- **Asistente** (`/asistente`): las 13 preguntas del punto 28, calculadas sólo con datos del ERP, con período, cálculos, fuentes e información insuficiente. No ejecuta acciones; cada respuesta enlaza a la pantalla donde se decide. No usa servicios de IA pagados.
+- **Sin internet**: marcaciones (con la hora del celular, marcadas "sin_conexion", máximo 72 h), registro de producción, visitas de percha (inicio, conteos, cierre) y devoluciones en visita se guardan en el equipo (IndexedDB) y se envían solas al volver la señal, sin duplicar. La barra superior muestra "Sin conexión · N por enviar". Sólo se guarda en el equipo información operativa; nunca finanzas, precios ni cheques.
+- **Pruebas integrales**: `tests/db/correr.sh` crea una base vacía, aplica todas las migraciones, carga datos de PRUEBA y corre `tests/db/prueba_*.sql` (permisos por rol, inventario sin negativos, flujo producción → pedido → factura → cobro → fondos, finanzas, calidad, marcaciones sin conexión). GitHub las corre en cada cambio (`.github/workflows/pruebas.yml`).
+- **Optimización**: cada pantalla se descarga al abrirla (el archivo inicial bajó de 944 KB a ~510 KB) e índices nuevos para reportes, alertas y asistente.

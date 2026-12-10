@@ -1,0 +1,36 @@
+name: Pruebas
+
+# Cada cambio subido a GitHub se prueba solo: compila la aplicación y corre las pruebas
+# integrales de la base de datos (permisos, inventario, finanzas, calidad y flujo completo).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  aplicacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm run build
+
+  base-de-datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pruebas }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env: { PGHOST: localhost, PGPORT: 5432, PGUSER: postgres, PGPASSWORD: pruebas }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/db/correr.sh
