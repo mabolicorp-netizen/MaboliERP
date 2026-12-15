@@ -30,10 +30,17 @@ export default defineConfig({
         ]
       },
       workbox: {
-        navigateFallback: '/index.html',
+        // La página principal se pide siempre a internet (así nunca queda una versión vieja);
+        // sin señal se usa la última copia guardada.
+        navigateFallback: null,
+        globIgnores: ['**/index.html'],
         // Para trabajar sin internet se guarda una copia SÓLO de datos operativos (producción, personal, visitas).
         // Nada de finanzas, precios, facturas ni cheques se guarda en el equipo.
         runtimeCaching: [{
+          urlPattern: ({ request }) => request.mode === 'navigate',
+          handler: 'NetworkFirst',
+          options: { cacheName: 'maboli-pagina', networkTimeoutSeconds: 5, plugins: [{ cacheKeyWillBeUsed: async () => '/index.html' }] }
+        }, {
           urlPattern: ({ url, request }) => request.method === 'GET' && url.hostname.endsWith('.supabase.co') &&
             /^\/rest\/v1\/(productos|sabores|categorias|recetas|receta_versiones|receta_ingredientes|producto_empaques|materiales|produccion_ordenes|produccion_registros|registro_maquinas|maquinas|trabajadores|horarios|marcaciones|v_jornadas|v_sucursales|sucursales|cadenas|visitas|visita_items|visita_fotos|percha_capacidad|parametros|feriados|perfiles|rol_permisos|usuario_permisos)$/.test(url.pathname),
           handler: 'NetworkFirst',
