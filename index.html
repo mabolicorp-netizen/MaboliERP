@@ -12,6 +12,20 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Si quedó guardada una versión vieja y la app no arranca, se limpia la copia y se recarga una sola vez
+      setTimeout(async function () {
+        var root = document.getElementById('root')
+        if (root && root.childElementCount) { sessionStorage.removeItem('maboli-reparado'); return }
+        if (sessionStorage.getItem('maboli-reparado')) return
+        sessionStorage.setItem('maboli-reparado', '1')
+        try {
+          if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister()
+          if (window.caches) for (const k of await caches.keys()) if (k.indexOf('workbox-precache') === 0) await caches.delete(k)
+        } catch (e) {}
+        location.reload()
+      }, 8000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,14 @@
+# La página y el service worker se revisan siempre (así nunca queda una versión vieja guardada)
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/registerSW.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+# Los archivos con huella en el nombre no cambian nunca
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
