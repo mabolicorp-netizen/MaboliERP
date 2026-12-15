@@ -17,6 +17,12 @@ export default defineConfig({
         background_color: '#FBF6EE',
         display: 'standalone',
         start_url: '/',
+        // Accesos directos al mantener presionado el ícono en el celular
+        shortcuts: [
+          { name: 'Visitas y sugeridos', short_name: 'Visitas', url: '/visitas', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Sugeridos de pedido', short_name: 'Sugeridos', url: '/sugeridos', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Pedidos', short_name: 'Pedidos', url: '/pedidos', icons: [{ src: 'icon-192.png', sizes: '192x192' }] }
+        ],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

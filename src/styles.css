@@ -274,3 +274,9 @@ button.kpi { text-align: left; cursor: pointer; font: inherit; }
 .respuesta .aviso ul { margin: 4px 0 0; }
 .conexion { margin-left: auto; margin-right: 10px; border: 0; border-radius: 20px; padding: 6px 12px; background: #FFF1B8; color: #7A5200; font-weight: 700; cursor: pointer; font-size: 13px; }
 .conexion.error { background: #FBE3DE; color: var(--alerta); }
+
+/* Fecha de visita editable */
+.fecha-visita { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.filtros .fecha-visita { font-size: .9rem; color: var(--texto-suave, #6b5a4a); }
+.fecha-visita input[type=date] { padding: .3rem .4rem; }
+.fecha-visita small.alerta { color: #b4532a; }

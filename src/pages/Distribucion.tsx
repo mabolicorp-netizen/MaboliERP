@@ -217,7 +217,7 @@ function DetalleRuta({ r, paradas, peds, items, prods, lotes, sucs, editar, desp
         return <div key={pa.id} className="plan-item"><div>
           <b>{pa.orden}. {p?.sucursal_nombre || p?.cadena_nombre}</b> · {p?.numero} <span className={`estado ${pa.estado === 'entregado' ? 'ok' : pa.estado === 'pendiente' ? 'aviso' : 'falta'}`}>{ESTADO_PAR[pa.estado]}</span>
           <div className="detalle">{[s?.direccion, s?.horario_recepcion, s?.contacto_telefono].filter(Boolean).join(' · ')}</div>
-          {p && <div className="detalle">Pedido: {ESTADO_PED[p.estado] || p.estado}{pa.recibido_por ? ` · recibió ${pa.recibido_por}` : ''}{pa.diferencias ? ` · ${pa.diferencias}` : ''}</div>}
+          {p && <div className="detalle">Pedido: {ESTADO_PED[p.estado] || p.estado}{pa.entregado_en && pa.estado !== 'pendiente' ? ` · ${new Date(pa.entregado_en).toLocaleDateString('es-EC')}` : ''}{pa.recibido_por ? ` · recibió ${pa.recibido_por}` : ''}{pa.diferencias ? ` · ${pa.diferencias}` : ''}</div>}
         </div>
           {editar && pa.estado === 'pendiente' && <div className="fila">
             {p && RESERVA.includes(p.estado) && <button className="btn-claro chico" onClick={() => despachar(p)}>Despachar</button>}
@@ -251,7 +251,7 @@ function FormEntrega({ pa, r, listo, cancelar }: { pa: Parada; r: Ruta; listo: (
         if (up.error) throw up.error
       } catch (er) { setOcupado(false); setMsg('No se pudo subir el comprobante: ' + errorTexto(er)); return }
     }
-    const { error } = await supabase.rpc('entrega_confirmar', { p_parada: pa.id, p_estado: estado, p_recibido_por: txt(d.get('recibido_por')), p_diferencias: txt(d.get('diferencias')), p_comprobante: path })
+    const { error } = await supabase.rpc('entrega_confirmar', { p_parada: pa.id, p_estado: estado, p_recibido_por: txt(d.get('recibido_por')), p_diferencias: txt(d.get('diferencias')), p_comprobante: path, p_fecha: estado === 'no_entregado' ? null : (d.get('fecha') || null) })
     setOcupado(false)
     if (error) setMsg(errorTexto(error)); else listo(estado === 'no_entregado' ? 'Registrado como no entregado.' : 'Entrega confirmada.')
   }
@@ -259,6 +259,7 @@ function FormEntrega({ pa, r, listo, cancelar }: { pa: Parada; r: Ruta; listo: (
     <form className="tarjeta form" onSubmit={guardar}><h3>{estado === 'no_entregado' ? 'No se entregó' : 'Confirmar entrega'}</h3>
       <div className="grid2">
         <Campo label="Resultado"><select value={estado} onChange={e => setEstado(e.target.value)}><option value="entregado">Entregado completo</option><option value="con_diferencias">Entregado con diferencias</option><option value="no_entregado">No se entregó</option></select></Campo>
+        {estado !== 'no_entregado' && <Campo label="Fecha de entrega"><input name="fecha" type="date" defaultValue={hoy()} max={hoy()} min={sumarDias(hoy(), -30)} required /></Campo>}
         {estado !== 'no_entregado' && <Campo label="Recibió"><input name="recibido_por" placeholder="Nombre de quien recibió" /></Campo>}
         {estado !== 'entregado' && <Campo label={estado === 'no_entregado' ? 'Motivo' : 'Diferencias'}><input name="diferencias" required={estado === 'con_diferencias'} placeholder={estado === 'no_entregado' ? 'Ej.: local cerrado' : 'Ej.: rechazaron 6 por empaque'} /></Campo>}
         {estado !== 'no_entregado' && <Campo label="Foto del comprobante firmado"><input type="file" accept="image/*,application/pdf" capture="environment" onChange={e => setArchivo(e.target.files?.[0] || null)} /></Campo>}

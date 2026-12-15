@@ -49,6 +49,7 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState('')
   const H = hoy()
+  const [fv, setFv] = useState(H)
   useEffect(() => {
     Promise.all([
       supabase.from('v_sucursales').select('id,nombre,cadena_id,cadena_nombre,zona,frecuencia_visita_dias,ultimo_perchado,proximo_perchado,activo').eq('activo', true).order('nombre'),
@@ -66,10 +67,11 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
   const abierta = (s: string) => visitas.find(v => v.sucursal_id === s && v.estado === 'en_curso')
   async function iniciar(s: Suc) {
     const ab = abierta(s.id); if (ab) return abrir(ab.id)
+    if (!fv || fv > H) return setMsg('La fecha de la visita no puede ser futura.')
     const id = uuid()
     try {
-      const r = await ejecutar(`Visita ${s.cadena_nombre} ${s.nombre}`, [{ t: 'upsert', tabla: 'visitas', filas: [{ id, sucursal_id: s.id }] }, { t: 'rpc', fn: 'visita_calcular', args: { p_visita: id } }])
-      if (r === 'en_cola') localStorage.setItem(`maboli-visita-local-${id}`, JSON.stringify({ id, sucursal_id: s.id, fecha: H, inicio: new Date().toISOString(), estado: 'en_curso', observaciones: null, proxima_visita: null, pedido_id: null }))
+      const r = await ejecutar(`Visita ${s.cadena_nombre} ${s.nombre}`, [{ t: 'upsert', tabla: 'visitas', filas: [{ id, sucursal_id: s.id, fecha: fv }] }, { t: 'rpc', fn: 'visita_calcular', args: { p_visita: id } }])
+      if (r === 'en_cola') localStorage.setItem(`maboli-visita-local-${id}`, JSON.stringify({ id, sucursal_id: s.id, fecha: fv, inicio: new Date().toISOString(), estado: 'en_curso', observaciones: null, proxima_visita: null, pedido_id: null }))
     } catch (e) { return setMsg(errorTexto(e)) }
     abrir(id)
   }
@@ -91,7 +93,8 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
         <button className={tab === 'historial' ? 'sel' : ''} onClick={() => setTab('historial')}>Historial</button>
       </div>
       {tab === 'pendientes' ? <>
-        <div className="tarjeta filtros"><input placeholder="Buscar sucursal, cadena o zona" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" /></div>
+        <div className="tarjeta filtros"><input placeholder="Buscar sucursal, cadena o zona" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" />
+          {editar && <label className="fecha-visita">Fecha de la visita <input type="date" value={fv} max={H} min={sumarDias(H, -30)} onChange={e => setFv(e.target.value)} />{fv !== H && <small className="alerta">Visita de un día pasado</small>}</label>}</div>
         <div className="tarjeta tabla-env">
           {orden.length ? <table className="tabla apilable"><thead><tr><th>Sucursal</th><th>Zona</th><th>Último perchado</th><th>Próxima visita</th><th></th></tr></thead><tbody>
             {orden.map(s => { const atras = !s.proximo_perchado || s.proximo_perchado <= H, ab = abierta(s.id)
@@ -253,7 +256,7 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
   return (
     <>
       <div className="encabezado"><h1>{suc.nombre}</h1><button className="btn-claro" onClick={volver}>← Volver</button></div>
-      <p className="nota">{suc.cadena_nombre} · visita del {fecha(v.fecha)} · <span className={`estado ${v.estado === 'finalizada' ? 'ok' : 'aviso'}`}>{v.estado === 'finalizada' ? 'Finalizada' : 'En curso'}</span></p>
+      <p className="nota">{suc.cadena_nombre} · visita del {editar && !visitaLocal(id) ? <FechaVisita id={id} actual={v.fecha} listo={(m, ok) => { setMsg({ t: ok ? 'ok' : 'error', m }); if (ok) cargar() }} /> : fecha(v.fecha)} · <span className={`estado ${v.estado === 'finalizada' ? 'ok' : 'aviso'}`}>{v.estado === 'finalizada' ? 'Finalizada' : 'En curso'}</span></p>
       {msg && <Aviso tipo={msg.t === 'info' ? 'info' : msg.t}>{msg.m}</Aviso>}
       {v.estado === 'finalizada' ? <ResumenSugerido visita={v} suc={suc} items={items} prods={prods} recargar={cargar} /> : <>
         <div className="visita-items">
@@ -401,4 +404,20 @@ export function ResumenSugerido({ visita, suc, items, prods, recargar }: { visit
       <p className="nota">El sugerido no reserva inventario hasta convertirse en pedido. Usa lo que vendió desde la visita anterior, las últimas visitas, el espacio en percha, la vida útil, lo ya pedido y las devoluciones.</p>
     </section>
   )
+}
+
+/** La fecha de la visita se puede corregir (hasta 30 días atrás, nunca futura) */
+function FechaVisita({ id, actual, listo }: { id: string; actual: string; listo: (m: string, ok: boolean) => void }) {
+  const H = hoy()
+  const [f, setF] = useState(actual)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => setF(actual), [actual])
+  async function cambiar() {
+    setOcupado(true)
+    const { error } = await supabase.rpc('visita_cambiar_fecha', { p_visita: id, p_fecha: f })
+    setOcupado(false)
+    if (error) { setF(actual); listo(errorTexto(error), false) } else listo(`Fecha de la visita cambiada al ${fecha(f)}.`, true)
+  }
+  return <span className="fecha-visita"><input type="date" value={f} max={H} min={sumarDias(H, -30)} onChange={e => setF(e.target.value)} aria-label="Fecha de la visita" />
+    {f !== actual && <button className="btn chico-b" disabled={ocupado || !f} onClick={cambiar}>{ocupado ? 'Guardando…' : 'Cambiar fecha'}</button>}</span>
 }
