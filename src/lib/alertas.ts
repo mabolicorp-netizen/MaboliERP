@@ -79,6 +79,8 @@ export async function cargarAlertas(puede: (m: string, e?: boolean) => boolean, 
   if (puede('clientes') || puede('visitas')) tareas.push((async () => {
     const s = await datos(supabase.from('v_sucursales').select('nombre,cadena_nombre,proximo_perchado').eq('activo', true).not('proximo_perchado', 'is', null).lt('proximo_perchado', H))
     if (s.length) add({ id: 'perchado', nivel: 'media', area: 'Comercial', texto: `${s.length} sucursal(es) con perchado atrasado`, detalle: lista(s.map(x => `${x.cadena_nombre} ${x.nombre}`)), ruta: '/visitas' })
+    const inv = await datos(supabase.from('v_sucursales').select('nombre,cadena_nombre,proximo_inventario').eq('activo', true).or(`proximo_inventario.is.null,proximo_inventario.lte.${H}`))
+    if (inv.length) add({ id: 'inventario-percha', nivel: 'media', area: 'Comercial', texto: `${inv.length} sucursal(es) necesitan inventario de percha`, detalle: lista(inv.map(x => `${x.cadena_nombre} ${x.nombre}${x.proximo_inventario ? '' : ' (nunca)'}`)), ruta: '/visitas' })
   })())
 
   if (puede('devoluciones')) tareas.push((async () => {

@@ -280,3 +280,16 @@ button.kpi { text-align: left; cursor: pointer; font: inherit; }
 .filtros .fecha-visita { font-size: .9rem; color: var(--texto-suave, #6b5a4a); }
 .fecha-visita input[type=date] { padding: .3rem .4rem; }
 .fecha-visita small.alerta { color: #b4532a; }
+
+/* Tipo de visita y perchado */
+.tipo-visita { display: grid; gap: 10px; }
+.tipo-visita button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 14px 16px; font-size: 1.05rem; }
+.tipo-visita small { font-weight: 400; opacity: .85; font-size: .85rem; }
+.subtitulo { margin: 18px 0 8px; font-size: 1.15rem; }
+.opciones-pedido { display: grid; gap: 8px; margin: 8px 0 12px; }
+.opciones-pedido label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 12px; cursor: pointer; background: #fff; }
+.opciones-pedido label.sel { border-color: var(--cafe, #5B3A29); background: #fbf3e8; }
+.opciones-pedido small { display: block; color: #7a6656; font-size: .85rem; }
+.tabla.compacta td, .tabla.compacta th { padding: 6px 8px; }
+.opciones-pedido input[type=radio] { width: 20px; height: 20px; min-height: 0; flex: none; margin: 3px 0 0; padding: 0; }
+.opciones-pedido label > span { flex: 1; }

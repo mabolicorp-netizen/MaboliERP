@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase, errorTexto, fecha, hoy } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { comprimir, useFotos } from '../lib/fotos'
-import { Aviso, Campo, Confirmar, Mini, Vacio, cant } from '../components/ui'
+import { Aviso, Campo, Confirmar, Mini, Modal, Vacio, cant } from '../components/ui'
 import { sumarDias } from './Materiales'
 import { MOTIVOS_DEV } from './Devoluciones'
 import { ejecutar, esErrorRed } from '../lib/offline'
@@ -21,17 +21,21 @@ async function prepararSinConexion(sucs: Suc[]) {
 }
 const visitaLocal = (id: string) => { try { return JSON.parse(localStorage.getItem(`maboli-visita-local-${id}`) || 'null') as Visita | null } catch { return null } }
 
-type Suc = { id: string; nombre: string; cadena_id: string; cadena_nombre: string; zona: string | null; frecuencia_visita_dias: number | null; ultimo_perchado: string | null; proximo_perchado: string | null; activo: boolean }
-type Visita = { id: string; sucursal_id: string; fecha: string; inicio: string; estado: string; observaciones: string | null; proxima_visita: string | null; pedido_id: string | null }
+type Suc = { id: string; nombre: string; cadena_id: string; cadena_nombre: string; zona: string | null; frecuencia_visita_dias: number | null; ultimo_perchado: string | null; proximo_perchado: string | null; ultimo_inventario?: string | null; proximo_inventario?: string | null; activo: boolean }
+type Visita = { id: string; sucursal_id: string; fecha: string; inicio: string; estado: string; observaciones: string | null; proxima_visita: string | null; pedido_id: string | null; tipo?: TipoVisita; pedido_entregado?: string | null }
 export type VItem = {
   visita_id: string; producto_id: string; percha: number; bodega: number; vence_proximo: string | null; por_vencer: number
   inv_anterior: number | null; entregado: number | null; devuelto: number | null; dias: number | null; rotacion_dia: number | null
-  sugerido: number | null; aprobado: number | null; nota: string | null
+  sugerido: number | null; aprobado: number | null; nota: string | null; ingresado?: number
 }
 export type ProdV = { id: string; nombre_comercial: string; codigo_interno: string; foto_path: string | null; sabor_id: string | null; unidades_caja: number | null }
 type Sabor = { id: string; color: string }
 
 const uuid = () => crypto.randomUUID()
+export type TipoVisita = 'inventario' | 'perchado' | 'ambos'
+export const TIPOS_VISITA: Record<TipoVisita, string> = { inventario: 'Inventario de percha', perchado: 'Perchado (ingreso de producto)', ambos: 'Inventario y perchado' }
+const conInventario = (t?: TipoVisita) => t !== 'perchado'
+const conPerchado = (t?: TipoVisita) => t === 'perchado' || t === 'ambos'
 
 export default function Visitas() {
   const [sp, setSp] = useSearchParams()
@@ -50,9 +54,12 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
   const [msg, setMsg] = useState('')
   const H = hoy()
   const [fv, setFv] = useState(H)
+  const [elegir, setElegir] = useState<Suc | null>(null)
+  const [diasInv, setDiasInv] = useState(15)
+  useEffect(() => { supabase.from('parametros').select('valor').eq('clave', 'frecuencia_inventario_dias').maybeSingle().then(({ data }) => { if (data) setDiasInv(Number(data.valor)) }) }, [])
   useEffect(() => {
     Promise.all([
-      supabase.from('v_sucursales').select('id,nombre,cadena_id,cadena_nombre,zona,frecuencia_visita_dias,ultimo_perchado,proximo_perchado,activo').eq('activo', true).order('nombre'),
+      supabase.from('v_sucursales').select('id,nombre,cadena_id,cadena_nombre,zona,frecuencia_visita_dias,ultimo_perchado,proximo_perchado,ultimo_inventario,proximo_inventario,activo').eq('activo', true).order('nombre'),
       supabase.from('visitas').select('*, visita_items(aprobado,sugerido)').neq('estado', 'anulada').order('inicio', { ascending: false }).limit(200)
     ]).then(([a, b]) => {
       if (a.error || b.error) {
@@ -65,27 +72,30 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
     })
   }, [])
   const abierta = (s: string) => visitas.find(v => v.sucursal_id === s && v.estado === 'en_curso')
-  async function iniciar(s: Suc) {
-    const ab = abierta(s.id); if (ab) return abrir(ab.id)
+  async function iniciar(s: Suc, tipo: TipoVisita) {
+    setElegir(null)
     if (!fv || fv > H) return setMsg('La fecha de la visita no puede ser futura.')
     const id = uuid()
     try {
-      const r = await ejecutar(`Visita ${s.cadena_nombre} ${s.nombre}`, [{ t: 'upsert', tabla: 'visitas', filas: [{ id, sucursal_id: s.id, fecha: fv }] }, { t: 'rpc', fn: 'visita_calcular', args: { p_visita: id } }])
-      if (r === 'en_cola') localStorage.setItem(`maboli-visita-local-${id}`, JSON.stringify({ id, sucursal_id: s.id, fecha: fv, inicio: new Date().toISOString(), estado: 'en_curso', observaciones: null, proxima_visita: null, pedido_id: null }))
+      const r = await ejecutar(`Visita ${s.cadena_nombre} ${s.nombre}`, [{ t: 'upsert', tabla: 'visitas', filas: [{ id, sucursal_id: s.id, fecha: fv, tipo }] }, ...(tipo === 'perchado' ? [] : [{ t: 'rpc' as const, fn: 'visita_calcular', args: { p_visita: id } }])])
+      if (r === 'en_cola') localStorage.setItem(`maboli-visita-local-${id}`, JSON.stringify({ id, sucursal_id: s.id, fecha: fv, tipo, inicio: new Date().toISOString(), estado: 'en_curso', observaciones: null, proxima_visita: null, pedido_id: null }))
     } catch (e) { return setMsg(errorTexto(e)) }
     abrir(id)
   }
-  const orden = [...sucs].sort((a, b) => (a.proximo_perchado || '0000').localeCompare(b.proximo_perchado || '0000'))
+  const urgente = (s: Suc) => [s.proximo_inventario || '0000', s.proximo_perchado || '0000'].sort()[0]
+  const orden = [...sucs].sort((a, b) => urgente(a).localeCompare(urgente(b)))
     .filter(s => !q || `${s.nombre} ${s.cadena_nombre} ${s.zona || ''}`.toLowerCase().includes(q.toLowerCase()))
   const nom = (id: string) => sucs.find(s => s.id === id)
-  const vencidas = sucs.filter(s => !s.proximo_perchado || s.proximo_perchado <= H).length
+  const faltaInv = (s: Suc) => !s.proximo_inventario || s.proximo_inventario <= H
+  const faltaPer = (s: Suc) => !!s.proximo_perchado && s.proximo_perchado <= H
+  const invAtras = sucs.filter(faltaInv).length, perAtras = sucs.filter(faltaPer).length
   return (
     <>
       <div className="encabezado"><h1>Visitas e inventarios de percha</h1></div>
       {msg && <Aviso tipo="error">{msg}</Aviso>}
       <div className="kpis">
-        <div className={`kpi ${vencidas ? 'alerta' : ''}`}><b>{vencidas}</b><span>sucursales por visitar hoy o atrasadas</span></div>
-        <div className="kpi"><b>{visitas.filter(v => v.fecha >= sumarDias(H, -30)).length}</b><span>visitas en 30 días</span></div>
+        <div className={`kpi ${invAtras ? 'alerta' : ''}`}><b>{invAtras}</b><span>sucursales que necesitan inventario</span></div>
+        <div className={`kpi ${perAtras ? 'alerta' : ''}`}><b>{perAtras}</b><span>perchados atrasados</span></div>
         <div className="kpi"><b>{visitas.filter(v => v.estado === 'finalizada' && !v.pedido_id && v.visita_items.some(i => (i.aprobado ?? i.sugerido ?? 0) > 0)).length}</b><span>sugeridos sin pedido</span></div>
       </div>
       <div className="pestanas">
@@ -96,25 +106,34 @@ function ListaVisitas({ abrir }: { abrir: (id: string) => void }) {
         <div className="tarjeta filtros"><input placeholder="Buscar sucursal, cadena o zona" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" />
           {editar && <label className="fecha-visita">Fecha de la visita <input type="date" value={fv} max={H} min={sumarDias(H, -30)} onChange={e => setFv(e.target.value)} />{fv !== H && <small className="alerta">Visita de un día pasado</small>}</label>}</div>
         <div className="tarjeta tabla-env">
-          {orden.length ? <table className="tabla apilable"><thead><tr><th>Sucursal</th><th>Zona</th><th>Último perchado</th><th>Próxima visita</th><th></th></tr></thead><tbody>
-            {orden.map(s => { const atras = !s.proximo_perchado || s.proximo_perchado <= H, ab = abierta(s.id)
-              return <tr key={s.id}><td data-l="Sucursal"><b>{s.nombre}</b><div className="detalle">{s.cadena_nombre}</div></td>
-                <td data-l="Zona">{s.zona || '—'}</td><td data-l="Último perchado" className="nw">{fecha(s.ultimo_perchado)}</td>
-                <td data-l="Próxima visita" className={`nw ${atras ? 'alerta' : ''}`}>{s.proximo_perchado ? fecha(s.proximo_perchado) : 'Sin visitas'}</td>
-                <td>{editar && <button className={ab ? 'btn chico-b' : atras ? 'btn chico-b' : 'btn-claro chico'} onClick={() => iniciar(s)}>{ab ? 'Continuar visita' : 'Iniciar visita'}</button>}</td></tr> })}
+          {orden.length ? <table className="tabla apilable"><thead><tr><th>Sucursal</th><th>Inventario</th><th>Perchado</th><th></th></tr></thead><tbody>
+            {orden.map(s => { const ab = abierta(s.id)
+              return <tr key={s.id}><td data-l="Sucursal"><b>{s.nombre}</b><div className="detalle">{s.cadena_nombre}{s.zona ? ` · ${s.zona}` : ''}</div></td>
+                <td data-l="Inventario" className={`nw ${faltaInv(s) ? 'alerta' : ''}`}>{!s.ultimo_inventario ? 'Nunca' : faltaInv(s) ? `Falta (último ${fecha(s.ultimo_inventario)})` : `Toca el ${fecha(s.proximo_inventario)}`}</td>
+                <td data-l="Perchado" className={`nw ${faltaPer(s) ? 'alerta' : ''}`}>{s.ultimo_perchado ? `${faltaPer(s) ? 'Atrasado · ' : ''}último ${fecha(s.ultimo_perchado)}` : '—'}</td>
+                <td>{editar && (ab ? <button className="btn chico-b" onClick={() => abrir(ab.id)}>Continuar visita</button>
+                  : <button className={faltaInv(s) || faltaPer(s) ? 'btn chico-b' : 'btn-claro chico'} onClick={() => setElegir(s)}>Registrar visita</button>)}</td></tr> })}
           </tbody></table> : <Vacio>No hay sucursales activas. Agrégalas en Supermercados y sucursales.</Vacio>}
         </div>
       </> : <div className="tarjeta tabla-env">
-        {visitas.length ? <table className="tabla apilable"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Estado</th><th className="n">Sugerido</th><th>Pedido</th><th></th></tr></thead><tbody>
+        {visitas.length ? <table className="tabla apilable"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Visita</th><th className="n">Sugerido</th><th>Pedido</th><th></th></tr></thead><tbody>
           {visitas.map(v => <tr key={v.id}><td data-l="Fecha" className="nw">{fecha(v.fecha)}</td>
             <td data-l="Sucursal"><b>{nom(v.sucursal_id)?.nombre || '—'}</b><div className="detalle">{nom(v.sucursal_id)?.cadena_nombre}</div></td>
-            <td data-l="Estado"><span className={`estado ${v.estado === 'finalizada' ? 'ok' : 'aviso'}`}>{v.estado === 'finalizada' ? 'Finalizada' : 'En curso'}</span></td>
+            <td data-l="Tipo">{TIPOS_VISITA[v.tipo || 'inventario']} <span className={`estado ${v.estado === 'finalizada' ? 'ok' : 'aviso'}`}>{v.estado === 'finalizada' ? 'Finalizada' : 'En curso'}</span></td>
             <td data-l="Sugerido" className="n">{v.visita_items.reduce((a, i) => a + (i.aprobado ?? i.sugerido ?? 0), 0)} u.</td>
             <td data-l="Pedido">{v.pedido_id ? <span className="estado ok">Creado</span> : '—'}</td>
             <td><button className="btn-claro chico" onClick={() => abrir(v.id)}>{v.estado === 'en_curso' ? 'Continuar' : 'Ver'}</button></td></tr>)}
         </tbody></table> : <Vacio>Aún no hay visitas.</Vacio>}
       </div>}
-      <p className="nota">El orden sigue la fecha de la próxima visita. Al finalizar una visita se programa la siguiente según la frecuencia de la sucursal (puedes cambiarla).</p>
+      <p className="nota">Arriba salen las sucursales más urgentes. El inventario de percha toca cada {diasInv} días (se cambia en Parámetros); el perchado según la frecuencia de cada sucursal.</p>
+      <Modal titulo={elegir ? `${elegir.nombre} · ¿qué hiciste?` : ''} abierto={!!elegir} cerrar={() => setElegir(null)} ancho={460}>
+        {elegir && <div className="tipo-visita">
+          <p className="nota">Fecha: <b>{fecha(fv)}</b>{fv !== H ? ' (día pasado)' : ''}</p>
+          <button className="btn" onClick={() => iniciar(elegir, 'inventario')}>📋 Inventario de percha<small>Contar lo que hay y sacar el sugerido</small></button>
+          <button className="btn" onClick={() => iniciar(elegir, 'perchado')}>📦 Perchado<small>Ingresé producto (entrega de pedido)</small></button>
+          <button className="btn-claro" onClick={() => iniciar(elegir, 'ambos')}>📋 + 📦 Las dos cosas</button>
+        </div>}
+      </Modal>
     </>
   )
 }
@@ -214,7 +233,7 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
     return true
   }
   async function finalizar() {
-    const g = await guardar()
+    const g = conInventario(v?.tipo) ? await guardar() : true
     if (!g) return
     if (g === 'en_cola') {
       await ejecutar(`Finalizar visita ${suc?.nombre || ''}`, [{ t: 'rpc', fn: 'visita_finalizar', args: { p_visita: id, p_proxima: proxima || null, p_observaciones: obs || null }, ignorarError: 'ya está finalizada' }]).catch(() => null)
@@ -256,9 +275,14 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
   return (
     <>
       <div className="encabezado"><h1>{suc.nombre}</h1><button className="btn-claro" onClick={volver}>← Volver</button></div>
-      <p className="nota">{suc.cadena_nombre} · visita del {editar && !visitaLocal(id) ? <FechaVisita id={id} actual={v.fecha} listo={(m, ok) => { setMsg({ t: ok ? 'ok' : 'error', m }); if (ok) cargar() }} /> : fecha(v.fecha)} · <span className={`estado ${v.estado === 'finalizada' ? 'ok' : 'aviso'}`}>{v.estado === 'finalizada' ? 'Finalizada' : 'En curso'}</span></p>
+      <p className="nota"><b>{TIPOS_VISITA[v.tipo || 'inventario']}</b> · {suc.cadena_nombre} · visita del {editar && !visitaLocal(id) ? <FechaVisita id={id} actual={v.fecha} listo={(m, ok) => { setMsg({ t: ok ? 'ok' : 'error', m }); if (ok) cargar() }} /> : fecha(v.fecha)} · <span className={`estado ${v.estado === 'finalizada' ? 'ok' : 'aviso'}`}>{v.estado === 'finalizada' ? 'Finalizada' : 'En curso'}</span></p>
       {msg && <Aviso tipo={msg.t === 'info' ? 'info' : msg.t}>{msg.m}</Aviso>}
-      {v.estado === 'finalizada' ? <ResumenSugerido visita={v} suc={suc} items={items} prods={prods} recargar={cargar} /> : <>
+      {v.estado === 'finalizada' ? <>
+        {conPerchado(v.tipo) && <ResumenPerchado visita={v} items={items} prods={prods} />}
+        {conInventario(v.tipo) && <ResumenSugerido visita={v} suc={suc} items={items} prods={prods} recargar={cargar} />}
+      </> : <>
+        {conPerchado(v.tipo) && <Perchado visita={v} editar={!!abierta} prods={prods} listo={m => { setMsg(m); cargar() }} />}
+        {conInventario(v.tipo) && <><h2 className="subtitulo">Inventario de percha</h2>
         <div className="visita-items">
           {ordenados.map(i => { const p = prod(i.producto_id); if (!p) return null
             return <div key={i.producto_id} className="visita-item tarjeta">
@@ -283,7 +307,7 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
               {dev === i.producto_id && <FormDevVisita visita={v} sucursal={suc} producto={p} listo={t => { setDev(null); setMsg({ t: 'ok', m: t }) }} />}
             </div> })}
           {!items.length && <Vacio>Esta sucursal no tiene productos codificados. Agrégalos en el catálogo (precios por cliente).</Vacio>}
-        </div>
+        </div></>}
         <section className="tarjeta"><h2>Fotos de la percha</h2>
           <div className="fotos-visita">{fotos.map(f => fotoUrls[f.path] ? <img key={f.id} src={fotoUrls[f.path]} alt="Foto de percha" /> : null)}</div>
           {abierta && <label className="btn-claro subir">📷 Agregar foto<input type="file" accept="image/*" capture="environment" hidden onChange={e => subirFoto(e.target.files?.[0])} /></label>}
@@ -295,8 +319,8 @@ function PantallaVisita({ id, volver }: { id: string; volver: () => void }) {
           </div>
           <div className="acciones">
             <Confirmar texto="Anular visita" pregunta="¿Borrar esta visita?" accion={anular} />
-            <button className="btn-claro" disabled={ocupado} onClick={guardar}>{ocupado ? 'Guardando…' : 'Guardar y calcular'}</button>
-            <Confirmar texto="Finalizar visita" clase="btn" pregunta="¿Finalizar? Ya no se podrán cambiar los conteos." accion={finalizar} />
+            {conInventario(v.tipo) && <button className="btn-claro" disabled={ocupado} onClick={guardar}>{ocupado ? 'Guardando…' : 'Guardar y calcular'}</button>}
+            <Confirmar texto="Finalizar visita" clase="btn" pregunta={conPerchado(v.tipo) && v.pedido_entregado ? '¿Finalizar? El pedido elegido quedará entregado.' : '¿Finalizar? Ya no se podrán cambiar los conteos.'} accion={finalizar} />
           </div>
         </section>}
       </>}
@@ -420,4 +444,52 @@ function FechaVisita({ id, actual, listo }: { id: string; actual: string; listo:
   }
   return <span className="fecha-visita"><input type="date" value={f} max={H} min={sumarDias(H, -30)} onChange={e => setF(e.target.value)} aria-label="Fecha de la visita" />
     {f !== actual && <button className="btn chico-b" disabled={ocupado || !f} onClick={cambiar}>{ocupado ? 'Guardando…' : 'Cambiar fecha'}</button>}</span>
+}
+
+type PedPerchar = { id: string; numero: string; estado: string; fecha_entrega: string; pedido_items: { producto_id: string; cantidad: number; despachado: number }[] }
+const EST_PED: Record<string, string> = { recibido: 'Por despachar', pendiente_produccion: 'Esperando producción', en_preparacion: 'En preparación', listo_despacho: 'Listo para despachar', despachado: 'Despachado' }
+
+/** Perchado: se elige el pedido que se entregó; al finalizar queda despachado y entregado */
+function Perchado({ visita, editar, prods, listo }: { visita: Visita; editar: boolean; prods: ProdV[]; listo: (m: { t: 'ok' | 'error' | 'info'; m: string }) => void }) {
+  const [peds, setPeds] = useState<PedPerchar[] | null>(null)
+  const [sel, setSel] = useState<string | null>(visita.pedido_entregado || null)
+  useEffect(() => {
+    supabase.from('pedidos').select('id,numero,estado,fecha_entrega,pedido_items(producto_id,cantidad,despachado)').eq('sucursal_id', visita.sucursal_id)
+      .in('estado', ['recibido', 'pendiente_produccion', 'en_preparacion', 'listo_despacho', 'despachado']).order('fecha_entrega')
+      .then(({ data, error }) => { if (error) { setPeds([]); listo({ t: 'info', m: esErrorRed(error) ? 'Sin internet: elige el pedido cuando vuelva la señal.' : errorTexto(error) }) } else setPeds((data || []) as PedPerchar[]) })
+  }, [visita.sucursal_id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (peds && peds.length === 1 && !visita.pedido_entregado && editar) elegir(peds[0].id) }, [peds]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function elegir(id: string | null) {
+    setSel(id)
+    const { error } = await supabase.from('visitas').update({ pedido_entregado: id }).eq('id', visita.id)
+    if (error) listo({ t: 'error', m: errorTexto(error) })
+  }
+  const nom = (pid: string) => prods.find(p => p.id === pid)?.nombre_comercial || 'Producto'
+  const p = peds?.find(x => x.id === sel)
+  return <section className="tarjeta perchado"><h2>📦 Perchado · ingreso de producto</h2>
+    {peds == null ? <p>Cargando pedidos…</p> : <>
+      <p className="nota">{peds.length ? '¿Qué pedido entregaste y perchaste?' : 'No hay pedidos pendientes para esta sucursal.'}</p>
+      <div className="opciones-pedido">
+        {peds.map(x => <label key={x.id} className={sel === x.id ? 'sel' : ''}><input type="radio" name="ped" checked={sel === x.id} disabled={!editar} onChange={() => elegir(x.id)} />
+          <span><b>Pedido {x.numero}</b><small>{EST_PED[x.estado] || x.estado} · entrega {fecha(x.fecha_entrega)} · {(x.pedido_items || []).reduce((a, i) => a + i.cantidad, 0)} u.</small></span></label>)}
+        <label className={sel == null ? 'sel' : ''}><input type="radio" name="ped" checked={sel == null} disabled={!editar} onChange={() => elegir(null)} />
+          <span><b>Sin pedido</b><small>Sólo acomodé producto que ya estaba en el local</small></span></label>
+      </div>
+      {p && <table className="tabla compacta"><thead><tr><th>Producto</th><th className="n">Unidades</th></tr></thead><tbody>
+        {(p.pedido_items || []).map(i => <tr key={i.producto_id}><td>{nom(i.producto_id)}</td><td className="n">{p.estado === 'despachado' ? i.despachado : i.cantidad}</td></tr>)}
+      </tbody></table>}
+      {p && p.estado !== 'despachado' && <p className="nota">Al finalizar se descuenta de la bodega de Maboli y queda entregado con la fecha de esta visita.</p>}
+      {p && p.estado === 'despachado' && <p className="nota">Al finalizar queda entregado con la fecha de esta visita.</p>}
+    </>}
+  </section>
+}
+
+function ResumenPerchado({ visita, items, prods }: { visita: Visita; items: VItem[]; prods: ProdV[] }) {
+  const [num, setNum] = useState('')
+  useEffect(() => { if (visita.pedido_entregado) supabase.from('pedidos').select('numero').eq('id', visita.pedido_entregado).maybeSingle().then(({ data }) => setNum(data?.numero || '')) }, [visita.pedido_entregado])
+  const ing = items.filter(i => (i.ingresado || 0) > 0)
+  return <section className="tarjeta perchado"><h2>📦 Perchado</h2>
+    {visita.pedido_entregado ? <p>Pedido <b>{num}</b> entregado el {fecha(visita.fecha)}.</p> : <p className="nota">Sin pedido: se acomodó producto del local.</p>}
+    {ing.length > 0 && <table className="tabla compacta"><tbody>{ing.map(i => <tr key={i.producto_id}><td>{prods.find(p => p.id === i.producto_id)?.nombre_comercial}</td><td className="n">{i.ingresado} u.</td></tr>)}</tbody></table>}
+  </section>
 }
