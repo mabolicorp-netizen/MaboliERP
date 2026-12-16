@@ -25,7 +25,7 @@ export default function Sugeridos() {
   const porVisitar = sucs.filter(s => !s.proximo_perchado || s.proximo_perchado <= H)
   return (
     <>
-      <div className="encabezado"><h1>Sugeridos de reposición</h1><Link className="btn" to="/visitas">Ir a visitas</Link></div>
+      <div className="encabezado"><h1>Sugeridos de reposición</h1><div className="fila"><Link className="btn-claro" to="/visitas">Ir a visitas</Link><Link className="btn" to="/sugeridos/formulario">Llenar sugerido</Link></div></div>
       {error && <Aviso tipo="error">{error}</Aviso>}
       {porVisitar.length > 0 && <Aviso>Hay {porVisitar.length} sucursal(es) que necesitan visita para calcular su sugerido: {porVisitar.slice(0, 6).map(s => s.nombre).join(', ')}{porVisitar.length > 6 ? '…' : ''}.</Aviso>}
       <div className="pestanas">

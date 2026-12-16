@@ -17,7 +17,8 @@ export const MENU: Grupo[] = [
     { titulo: 'Pedidos', ruta: '/pedidos', modulo: 'pedidos', fase: 2 },
     { titulo: 'Supermercados y sucursales', ruta: '/clientes', modulo: 'clientes', fase: 1 },
     { titulo: 'Visitas e inventarios de percha', ruta: '/visitas', modulo: 'visitas', fase: 4 },
-    { titulo: 'Sugeridos', ruta: '/sugeridos', modulo: 'visitas', fase: 4 },
+    { titulo: 'Formulario de sugerido', ruta: '/sugeridos/formulario', modulo: 'pedidos', fase: 4 },
+    { titulo: 'Sugeridos de visitas', ruta: '/sugeridos', modulo: 'visitas', fase: 4 },
     { titulo: 'Distribución', ruta: '/distribucion', modulo: 'distribucion', fase: 4 },
     { titulo: 'Devoluciones', ruta: '/devoluciones', modulo: 'devoluciones', fase: 4 }
   ] },
@@ -93,7 +94,7 @@ export const MENU_SIMPLE: { titulo: string; items: ItemSimple[] }[] = [
   { titulo: 'Administrativo', items: [
     { titulo: 'Pedidos', ruta: '/pedidos', icono: 'carrito' },
     { titulo: 'Visitas de percha', ruta: '/visitas', icono: 'visita' },
-    { titulo: 'Sugeridos', ruta: '/sugeridos', icono: 'idea' },
+    { titulo: 'Sugeridos', ruta: '/sugeridos/formulario', icono: 'idea' },
     { titulo: 'Devoluciones', ruta: '/devoluciones', icono: 'devolver' },
     { titulo: 'Supermercados', ruta: '/clientes', icono: 'tienda' },
     { titulo: 'Personal', ruta: '/personal/trabajadores', icono: 'personas' }

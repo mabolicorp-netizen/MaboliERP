@@ -31,6 +31,7 @@ const PlanProduccion = lazy(() => import('./pages/PlanProduccion'))
 const Proveedores = lazy(() => import('./pages/Proveedores'))
 const Visitas = lazy(() => import('./pages/Visitas'))
 const Sugeridos = lazy(() => import('./pages/Sugeridos'))
+const FormularioSugerido = lazy(() => import('./pages/FormularioSugerido'))
 const Distribucion = lazy(() => import('./pages/Distribucion'))
 const Devoluciones = lazy(() => import('./pages/Devoluciones'))
 const OrdenesCompra = lazy(() => import('./pages/Compras').then(m => ({ default: m.OrdenesCompra })))
@@ -102,6 +103,7 @@ export default function App() {
           <Route path="/produccion/costos" element={<Costos />} />
           <Route path="/visitas" element={<Visitas />} />
           <Route path="/sugeridos" element={<Sugeridos />} />
+          <Route path="/sugeridos/formulario" element={<FormularioSugerido />} />
           <Route path="/distribucion" element={<Distribucion />} />
           <Route path="/devoluciones" element={<Devoluciones />} />
           <Route path="/produccion/plan" element={<PlanProduccion />} />
