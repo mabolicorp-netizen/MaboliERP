@@ -46,6 +46,7 @@ export const MENU: Grupo[] = [
   { titulo: 'Finanzas', items: [
     { titulo: 'Tesorería', ruta: '/finanzas/tesoreria', modulo: 'finanzas', fase: 5 },
     { titulo: 'Ingresos y egresos', ruta: '/finanzas/movimientos', modulo: 'finanzas', fase: 5 },
+    { titulo: 'Resultado del mes', ruta: '/finanzas/mensual', modulo: 'finanzas', fase: 7 },
     { titulo: 'Ventas del facturador', ruta: '/finanzas/ventas', modulo: 'finanzas', fase: 7 },
     { titulo: 'Cuentas por cobrar', ruta: '/finanzas/cobrar', modulo: 'finanzas', fase: 5 },
     { titulo: 'Cuentas por pagar', ruta: '/finanzas/pagar', modulo: 'finanzas', fase: 5 },
@@ -98,6 +99,7 @@ export const MENU_SIMPLE: { titulo: string; items: ItemSimple[] }[] = [
     { titulo: 'Personal', ruta: '/personal/trabajadores', icono: 'personas' }
   ] },
   { titulo: 'Financiero', items: [
+    { titulo: 'Resultado del mes', ruta: '/finanzas/mensual', icono: 'grafico' },
     { titulo: 'Ventas', ruta: '/finanzas/ventas', icono: 'factura' },
     { titulo: 'Cuentas por cobrar', ruta: '/finanzas/cobrar', icono: 'dinero' },
     { titulo: 'Cheques', ruta: '/finanzas/cheques', icono: 'cheque' },

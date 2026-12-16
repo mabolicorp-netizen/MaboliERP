@@ -363,3 +363,30 @@ input, select, textarea { border-radius: 6px; border-color: #CFD3DC; }
   .velo { inset: 0; z-index: 26; }
   .contenido { padding-top: 78px; }
 }
+/* Resultado del mes */
+.resultado { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.resultado .reporte { position: sticky; top: 92px; }
+@media (max-width: 1100px) { .resultado { grid-template-columns: 1fr; } .resultado .reporte { position: static; } }
+.form-mes header { display: flex; justify-content: space-between; align-items: baseline; }
+.form-mes header b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.form-mes .nota { margin: 0 0 10px; }
+.linea-mes { display: grid; grid-template-columns: 1fr 150px; gap: 8px; margin-bottom: 6px; }
+.linea-mes input[type=number] { text-align: right; font-variant-numeric: tabular-nums; }
+.er td { border-bottom: 1px solid #EEF0F3; }
+.er small { color: var(--suave); font-size: 13px; }
+.er tr.sub td, .tabla tr.sub td { background: #F7F8FA; font-weight: 700; }
+.er tr.total td { font-size: 18px; font-weight: 800; border-top: 2px solid #1F2230; }
+.er tr.total.pos td { color: var(--verde-2); } .er tr.total.neg td { color: #C0392B; }
+.reporte .grande { font-size: 28px; font-weight: 800; margin: 0 0 6px; } .reporte .grande small { font-size: 14px; font-weight: 400; color: var(--suave); }
+.consejos-mes { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tabla tr.sel td { background: #EEF2F7; }
+.solo-imprimir { display: none; }
+@media print {
+  .barra, .lateral, .no-imprimir, .velo { display: none !important; }
+  .contenido { margin: 0; padding: 0; }
+  .solo-imprimir { display: block; margin-bottom: 12px; }
+  .resultado { grid-template-columns: 1fr 1fr; } .resultado .reporte { position: static; }
+  .tarjeta { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+  input, textarea { border: 0; padding: 0; min-height: 0; }
+  body { background: #fff; }
+}
