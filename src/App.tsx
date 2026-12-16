@@ -10,6 +10,7 @@ import Pendiente from './pages/Pendiente'
 
 // Cada pantalla se descarga sólo cuando se abre: la aplicación arranca más rápido en el celular
 const Catalogo = lazy(() => import('./pages/Catalogo'))
+const VentasFacturador = lazy(() => import('./pages/VentasFacturador'))
 const Clasificacion = lazy(() => import('./pages/Clasificacion'))
 const Clientes = lazy(() => import('./pages/Clientes'))
 const Usuarios = lazy(() => import('./pages/Usuarios'))
@@ -112,6 +113,7 @@ export default function App() {
           <Route path="/compras/recepcion" element={<RecepcionCompras key="r" />} />
           <Route path="/finanzas/tesoreria" element={<Tesoreria />} />
           <Route path="/finanzas/movimientos" element={<MovimientosFin />} />
+          <Route path="/finanzas/ventas" element={<VentasFacturador />} />
           <Route path="/finanzas/cobrar" element={<Cobrar />} />
           <Route path="/finanzas/cheques" element={<Cheques />} />
           <Route path="/finanzas/pagar" element={<Pagar />} />

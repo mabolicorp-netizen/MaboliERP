@@ -46,6 +46,7 @@ export const MENU: Grupo[] = [
   { titulo: 'Finanzas', items: [
     { titulo: 'Tesorería', ruta: '/finanzas/tesoreria', modulo: 'finanzas', fase: 5 },
     { titulo: 'Ingresos y egresos', ruta: '/finanzas/movimientos', modulo: 'finanzas', fase: 5 },
+    { titulo: 'Ventas del facturador', ruta: '/finanzas/ventas', modulo: 'finanzas', fase: 7 },
     { titulo: 'Cuentas por cobrar', ruta: '/finanzas/cobrar', modulo: 'finanzas', fase: 5 },
     { titulo: 'Cuentas por pagar', ruta: '/finanzas/pagar', modulo: 'finanzas', fase: 5 },
     { titulo: 'Cheques y transferencias', ruta: '/finanzas/cheques', modulo: 'finanzas', fase: 5 },
