@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { supabase, errorTexto, dinero, fecha, hoy } from '../lib/supabase'
+import Icono from '../components/Icono'
 import { useAuth } from '../lib/auth'
 import { useFotos } from '../lib/fotos'
 import { Aviso, Campo, Confirmar, Mini, Modal, Vacio, cant } from '../components/ui'
@@ -130,7 +131,7 @@ export default function Pedidos() {
               {verPrecios && <td data-l="Total" className="n">{dinero(p.total)}</td>}
               <td data-l="Estado"><span className={`estado ${p.estado}`}>{ESTADOS[p.estado]}</span></td>
               <td data-l="Stock">{abierto ? (fal ? <span className="estado falta">Faltan {cant(fal)}</span> : <span className="estado ok">Alcanza</span>) : '—'}</td>
-              <td><button className="btn-claro chico" onClick={() => setVer(p)}>Ver</button></td>
+              <td><button className="ver" onClick={() => setVer(p)} title="Ver pedido" aria-label={`Ver pedido ${p.numero}`}><Icono n="ojo" /></button></td>
             </tr>
           })}
         </tbody></table> : <Vacio>{peds.length ? 'Ningún pedido coincide con los filtros.' : 'Aún no hay pedidos. Crea uno manual o importa una orden de compra en PDF.'}</Vacio>}

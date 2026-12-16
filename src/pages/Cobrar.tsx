@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import Icono from '../components/Icono'
 import { supabase, errorTexto, dinero, fecha, hoy } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Aviso, Campo, Modal, Vacio, num, txt } from '../components/ui'
@@ -108,7 +109,7 @@ export default function Cobrar() {
               <td data-l="Total" className="n">{dinero(x.total)}</td>
               <td data-l="Saldo" className="n"><b>{dinero(x.saldo)}</b>{x.en_transito > 0 && <div className="detalle">{dinero(x.en_transito)} en cheque</div>}</td>
               <td data-l="Estado"><span className={`estado ${CLASE_ESTADO[x.estado] || ''}`}>{ESTADO_FAC[x.estado]}</span></td>
-              <td className="nw"><button className="btn-claro chico" onClick={() => setModal({ t: 'ver', fac: x })}>Ver</button>
+              <td className="nw"><button className="ver" onClick={() => setModal({ t: 'ver', fac: x })} title="Ver factura" aria-label="Ver factura"><Icono n="ojo" /></button>
                 {editar && x.saldo > 0 && <> <button className="btn chico-b" onClick={() => setModal({ t: 'cobro', fac: x })}>Cobrar</button></>}</td>
             </tr>)}
           </tbody></table> : <Vacio>No hay facturas con estos filtros.</Vacio>}

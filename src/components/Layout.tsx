@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { FASE_LISTA, MENU } from '../lib/menu'
+import { MENU, MENU_SIMPLE, RUTAS_SIMPLES, moduloDe } from '../lib/menu'
+import Icono from './Icono'
 import { useAuth } from '../lib/auth'
 import { descartarPendiente, iniciarSincronizacion, reintentar, sincronizar, useConexion } from '../lib/offline'
 import { Modal } from './ui'
@@ -9,45 +10,50 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { perfil, puede, salir } = useAuth()
   const loc = useLocation()
   const [abierto, setAbierto] = useState(false)
-  const grupoActual = MENU.find(g => g.items.some(i => i.ruta !== '/' && loc.pathname.startsWith(i.ruta)))?.titulo || 'Inicio'
-  const [expandidos, setExpandidos] = useState<Record<string, boolean>>({ [grupoActual]: true })
+  const enMas = loc.pathname !== '/' && !RUTAS_SIMPLES.has(loc.pathname)
+  const [mas, setMas] = useState(enMas)
 
   const con = useConexion()
   const [verCola, setVerCola] = useState(false)
   useEffect(() => { iniciarSincronizacion() }, [])
-  useEffect(() => { setAbierto(false); setExpandidos(e => ({ ...e, [grupoActual]: true })) }, [loc.pathname, grupoActual])
+  useEffect(() => { setAbierto(false); if (enMas) setMas(true) }, [loc.pathname, enMas])
 
   return (
     <div className="app">
       <header className="barra">
         <button className="hamburguesa" onClick={() => setAbierto(a => !a)} aria-label="Abrir menú">☰</button>
-        <div className="marca"><img src="/favicon.svg" alt="" /> <b>Maboli</b> <span>ERP</span></div>
+        <div className="marca solo-movil"><img src="/favicon.svg" alt="" /> <b>Maboli</b></div>
         {(!con.enLinea || con.pendientes.length > 0) && <button className={`conexion ${con.pendientes.some(p => p.error) ? 'error' : ''}`} onClick={() => setVerCola(true)}>
           {!con.enLinea ? 'Sin conexión' : 'Enviando'}{con.pendientes.length ? ` · ${con.pendientes.length} por enviar` : ''}</button>}
         <div className="usuario">
-          <span>{perfil?.nombre}</span>
-          <button className="btn-claro" onClick={salir}>Salir</button>
+          <span>{perfil?.nombre?.toUpperCase()}</span>
+          <span className="avatar" aria-hidden="true">{(perfil?.nombre || 'M').trim().charAt(0).toUpperCase()}</span>
+          <button className="salir" onClick={salir} title="Salir" aria-label="Salir"><Icono n="salir" tam={22} /></button>
         </div>
       </header>
       <nav className={`lateral ${abierto ? 'abierto' : ''}`} aria-label="Menú principal">
-        {MENU.map(g => {
-          const items = g.items.filter(i => i.modulo === 'dashboard' || puede(i.modulo))
+        <div className="lateral-logo"><img src="/favicon.svg" alt="" /><div><b>MABOLI</b><small>Galletas y merengues</small></div></div>
+        {MENU_SIMPLE.map(g => {
+          const items = g.items.filter(i => { const m = moduloDe(i.ruta); return m === 'dashboard' || puede(m) })
           if (!items.length) return null
-          const exp = !!expandidos[g.titulo]
           return (
             <div key={g.titulo} className="grupo">
-              <button className="grupo-titulo" aria-expanded={exp}
-                onClick={() => setExpandidos(e => ({ ...e, [g.titulo]: !exp }))}>
-                {g.titulo}<span className="flecha">{exp ? '▾' : '▸'}</span>
-              </button>
-              {exp && items.map(i => (
-                <NavLink key={i.ruta} to={i.ruta} end={i.ruta === '/'} className="enlace">
-                  {i.titulo}{i.fase > FASE_LISTA && <em className="fase">F{i.fase}</em>}
-                </NavLink>
+              <div className="seccion">{g.titulo}</div>
+              {items.map(i => (
+                <NavLink key={i.ruta} to={i.ruta} end className="enlace"><Icono n={i.icono} />{i.titulo}</NavLink>
               ))}
             </div>
           )
         })}
+        <div className="grupo">
+          <button className="seccion boton" aria-expanded={mas} onClick={() => setMas(!mas)}>Más opciones<span>{mas ? '▾' : '▸'}</span></button>
+          {mas && MENU.map(g => {
+            const items = g.items.filter(i => !RUTAS_SIMPLES.has(i.ruta) && (i.modulo === 'dashboard' || puede(i.modulo)))
+            if (!items.length) return null
+            return <div key={g.titulo} className="mas-grupo"><small>{g.titulo}</small>
+              {items.map(i => <NavLink key={i.ruta} to={i.ruta} end className="enlace chico">{i.titulo}</NavLink>)}</div>
+          })}
+        </div>
       </nav>
       {abierto && <div className="velo" onClick={() => setAbierto(false)} />}
       <main className="contenido">{children}</main>

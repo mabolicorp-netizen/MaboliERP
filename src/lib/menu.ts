@@ -81,3 +81,37 @@ export const MENU: Grupo[] = [
     { titulo: 'Auditoría', ruta: '/config/auditoria', modulo: 'auditoria', fase: 1 }
   ] }
 ]
+
+// Menú simple (estilo portal de proveedores): tres áreas. Lo demás va en "Más opciones".
+export type ItemSimple = { titulo: string; ruta: string; icono: string }
+export const MENU_SIMPLE: { titulo: string; items: ItemSimple[] }[] = [
+  { titulo: 'Principal', items: [
+    { titulo: 'Inicio', ruta: '/', icono: 'inicio' },
+    { titulo: 'Alertas', ruta: '/alertas', icono: 'alerta' }
+  ] },
+  { titulo: 'Administrativo', items: [
+    { titulo: 'Pedidos', ruta: '/pedidos', icono: 'carrito' },
+    { titulo: 'Visitas de percha', ruta: '/visitas', icono: 'visita' },
+    { titulo: 'Sugeridos', ruta: '/sugeridos', icono: 'idea' },
+    { titulo: 'Devoluciones', ruta: '/devoluciones', icono: 'devolver' },
+    { titulo: 'Supermercados', ruta: '/clientes', icono: 'tienda' },
+    { titulo: 'Personal', ruta: '/personal/trabajadores', icono: 'personas' }
+  ] },
+  { titulo: 'Financiero', items: [
+    { titulo: 'Ventas', ruta: '/finanzas/ventas', icono: 'factura' },
+    { titulo: 'Cuentas por cobrar', ruta: '/finanzas/cobrar', icono: 'dinero' },
+    { titulo: 'Cheques', ruta: '/finanzas/cheques', icono: 'cheque' },
+    { titulo: 'Cuentas por pagar', ruta: '/finanzas/pagar', icono: 'pagar' },
+    { titulo: 'Ingresos y egresos', ruta: '/finanzas/movimientos', icono: 'mover' },
+    { titulo: 'Roles de pago', ruta: '/personal/roles', icono: 'documento' }
+  ] },
+  { titulo: 'Bodega', items: [
+    { titulo: 'Productos', ruta: '/inventario/terminados', icono: 'caja' },
+    { titulo: 'Materias primas', ruta: '/inventario/materias', icono: 'materia' },
+    { titulo: 'Empaques', ruta: '/inventario/empaques', icono: 'empaque' },
+    { titulo: 'Plan de producción', ruta: '/produccion/plan', icono: 'calendario' },
+    { titulo: 'Compras', ruta: '/compras/ordenes', icono: 'camion' }
+  ] }
+]
+export const RUTAS_SIMPLES = new Set(MENU_SIMPLE.flatMap(g => g.items.map(i => i.ruta)))
+export const moduloDe = (ruta: string) => MENU.flatMap(g => g.items).find(i => i.ruta === ruta)?.modulo || 'dashboard'
