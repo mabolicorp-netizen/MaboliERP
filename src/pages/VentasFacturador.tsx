@@ -38,14 +38,14 @@ export default function VentasFacturador() {
     const f = filas || []
     const total = f.reduce((a, x) => a + x.total, 0), unidades = f.reduce((a, x) => a + x.cantidad, 0)
     const facturas = new Set(f.map(x => x.numero)).size
-    const agrupar = (clave: (x: Fila) => string) => {
-      const m = new Map<string, { k: string; u: number; v: number; n: Set<string> }>()
-      for (const x of f) { const k = clave(x); const g = m.get(k) || { k, u: 0, v: 0, n: new Set() }; g.u += x.cantidad; g.v += x.total; g.n.add(x.numero); m.set(k, g) }
+    const agrupar = (clave: (x: Fila) => string, detalle?: (x: Fila) => string | null) => {
+      const m = new Map<string, { k: string; d: string | null; u: number; v: number; n: Set<string> }>()
+      for (const x of f) { const k = clave(x); const g = m.get(k) || { k, d: detalle ? detalle(x) : null, u: 0, v: 0, n: new Set() }; g.u += x.cantidad; g.v += x.total; g.n.add(x.numero); m.set(k, g) }
       return [...m.values()].sort((a, b) => b.v - a.v)
     }
     const porMes = MESES.map((_, i) => f.filter(x => Number(x.fecha.slice(5, 7)) === i + 1).reduce((a, x) => a + x.total, 0))
     return { total, unidades, facturas, sinProducto: f.filter(x => !x.producto_id).length,
-      producto: agrupar(x => x.nombre_comercial || `¿? ${x.descripcion}`), cliente: agrupar(x => x.cadena_nombre || x.cliente), porMes }
+      producto: agrupar(x => x.nombre_comercial || `¿? ${x.descripcion}`), cliente: agrupar(x => x.cliente, x => x.cadena_nombre), porMes }
   }, [filas])
 
   const lista = vista === 'producto' ? res.producto : vista === 'cliente' ? res.cliente : null
@@ -76,8 +76,8 @@ export default function VentasFacturador() {
           <button className={vista === 'mes' ? 'sel' : ''} onClick={() => setVista('mes')}>Por mes</button>
         </div>
         <div className="tarjeta tabla-env">
-          {lista ? <table className="tabla apilable"><thead><tr><th>{vista === 'producto' ? 'Producto' : 'Cliente'}</th><th className="n">Unidades</th><th className="n">Ventas</th><th className="n">%</th><th className="n">{vista === 'producto' ? 'Precio prom.' : 'Facturas'}</th></tr></thead><tbody>
-            {lista.map(g => <tr key={g.k}><td data-l={vista === 'producto' ? 'Producto' : 'Cliente'}><b>{g.k}</b></td><td data-l="Unidades" className="n">{cant(g.u, 0)}</td>
+          {lista ? <table className="tabla apilable"><thead><tr><th>{vista === 'producto' ? 'Producto' : 'Razón social'}</th><th className="n">Unidades</th><th className="n">Ventas</th><th className="n">%</th><th className="n">{vista === 'producto' ? 'Precio prom.' : 'Facturas'}</th></tr></thead><tbody>
+            {lista.map(g => <tr key={g.k}><td data-l={vista === 'producto' ? 'Producto' : 'Razón social'}><b>{g.k}</b>{g.d && <div className="detalle">{g.d}</div>}</td><td data-l="Unidades" className="n">{cant(g.u, 0)}</td>
               <td data-l="Ventas" className="n">{dinero(g.v)}</td><td data-l="%" className="n">{res.total ? cant(g.v * 100 / res.total, 1) : 0}%</td>
               <td data-l={vista === 'producto' ? 'Precio prom.' : 'Facturas'} className="n">{vista === 'producto' ? dinero(r2(g.u ? g.v / g.u : 0)) : g.n.size}</td></tr>)}
           </tbody></table>
